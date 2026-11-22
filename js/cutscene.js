@@ -369,9 +369,9 @@ const CUTSCENES = {
   },
 
   s4: {
-    length: 63.5,
-    CUT: 1.4, REACH: 3, GRX: 4, RX: 4.4, BACK: 5.4, TALK: 7, LINE: 5, P3: 6, P5: 4, GOLD: 7,
-    SHOTS: ['warden', 'flash', 'flash', 'warden', 'rec', 'rec', 'rec', 'face', 'wide', 'warden', 'wide'],
+    length: 68.5,
+    CUT: 1.4, REACH: 3, GRX: 4, RX: 4.4, BACK: 5.4, TALK: 7, LINE: 5, P3: 6, P3AT: 2, P5: 5, P6: 1, GOLD: 8,
+    SHOTS: ['warden', 'lab', 'flash', 'flash', 'warden', 'rec', 'rec', 'rec', 'face', 'wide', 'warden', 'wide'],
     start(game, d) {
       const b = game.boss, p = game.player;
       d.boss = b;
@@ -392,6 +392,17 @@ const CUTSCENES = {
       m.drawImage(cA, 0, 0, 24, 11, 0, 0, 24, 11);
       m.clearRect(0, 0, 7, 11); m.clearRect(18, 0, 6, 11); m.clearRect(6, 0, 6, 8);
       d.p0 = Art.spriteFromCanvas(cA);
+      d.human = document.createElement('canvas');
+      d.human.width = 24; d.human.height = 32;
+      const hm = d.human.getContext('2d');
+      hm.drawImage(cA, 0, 0);
+      for (let y = 0; y < 32; y++) { // mirror: rows 0-22 right half to the left, the rest left to right
+        const top = y < 23;
+        hm.save(); hm.translate(24, 0); hm.scale(-1, 1);
+        hm.clearRect(top ? 12 : 0, y, 12, 1);
+        hm.drawImage(cA, top ? 12 : 0, y, 12, 1, top ? 12 : 0, y, 12, 1);
+        hm.restore();
+      }
       d.p1 = Art.spriteFromCanvas(cC);
       d.p2 = Art.spriteFromCanvas(cB);
       d.claw = [0, 2].map(g => Art.makeSprite(14, 12, (c, r) => {
@@ -457,7 +468,11 @@ const CUTSCENES = {
         Effects.burst(p.x + d.u.x * 0.1, p.y + d.u.y * 0.1, 0.7, { count: 16, colors: ['#ffffff', '#40e0ff'], speed: 1.2, up: 1, size: 0.02, life: 0.5 });
       }
       if (at(this.BACK)) Sound.play('boss_charge', 0.5);
-      const fb = this.TALK + this.LINE, fk = this.LINE * 2 / this.P3;
+      const lab = this.TALK + this.P6 * this.LINE;
+      if (at(lab)) Sound.play('teleport', 0.4);
+      for (const k of [0.6, 1.3, 2.1, 2.8]) if (at(lab + k)) Sound.play('zap', 0.22);
+      if (at(lab + 4)) Sound.play('switch_on', 0.4);
+      const fb = this.TALK + this.P3AT * this.LINE, fk = this.LINE * 2 / this.P3;
       if (at(fb)) Sound.play('teleport', 0.4);
       if (at(fb + 2 * fk)) Sound.play('zap', 0.5);
       if (at(fb + 3 * fk)) { Sound.play('glass', 1); Sound.play('glass', 0.7); }
@@ -496,7 +511,7 @@ const CUTSCENES = {
       } else {
         const shot = t < this.TALK ? 'face' : this.SHOTS[Math.min(this.SHOTS.length - 1, Math.floor(lineAt))];
         const k = t < this.TALK ? C.ease((t - this.BACK) / 1.6) : C.ease(lineAt % 1);
-        if (shot === 'flash' || shot === 'rec') { game.extraSprites = null; return null; }
+        if (shot === 'flash' || shot === 'rec' || shot === 'lab') { game.extraSprites = null; return null; }
         if (shot === 'face') {
           cam = look(C.lerp(d.close.x, p.x, k * 0.15), C.lerp(d.close.y, p.y, k * 0.15), p.x, p.y, 0.85, 0.68);
         } else if (shot === 'warden') {
@@ -564,7 +579,9 @@ const CUTSCENES = {
         C.fade(ctx, W, VH, '#ffffff', (t - 1.1) * 3);
         return;
       }
-      const fb = t - (this.TALK + this.LINE);
+      const lb = t - (this.TALK + this.P6 * this.LINE);
+      if (lb >= 0 && lb < this.LINE) this.p6(ctx, d, lb, W, VH);
+      const fb = t - (this.TALK + this.P3AT * this.LINE);
       if (fb >= 0 && fb < this.LINE * 2) this.p3(ctx, d, fb * this.P3 / (this.LINE * 2), W, VH);
       const rb = t - (this.TALK + this.P5 * this.LINE);
       if (rb >= 0 && rb < this.LINE * 3) this.p5(ctx, d, rb, W, VH);
@@ -666,6 +683,74 @@ const CUTSCENES = {
       C.fade(ctx, W, VH, '#ffffff', 1 - ft * 4);
       C.fade(ctx, W, VH, '#ffffff', (ft - (this.P3 - 0.25)) * 4);
     },
+    // Drawn panel P6 (one line long).
+    p6(ctx, d, ft, W, VH) {
+      const C = Cutscene, L = this.LINE, fy = VH - 40, rnd = Math.random;
+      const box = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+      // room: dark wall, shelves, a plan of the body pinned up, a warm hanging lamp
+      box(0, 0, W, VH, '#141210');
+      for (let x = 0; x < W; x += 32) box(x, 0, 1, fy, '#1c1916');
+      box(0, fy, W, VH - fy, '#0c0b0a');
+      for (const sx of [14, W - 96]) {
+        for (let i = 0; i < 3; i++) {
+          box(sx, 30 + i * 22, 82, 3, '#3a3026');
+          for (let j = 0; j < 5; j++) box(sx + 4 + j * 16, 22 + i * 22, 8 + (j * 7 + i * 3) % 5, 8, ['#4a5258', '#6a4a2a', '#2a5a6a', '#5a5a3a'][(i + j) % 4]);
+        }
+      }
+      const bx = W / 2 - 36, by = 24; // the plan
+      box(bx, by, 72, 52, '#0e2a40');
+      for (let x = 0; x <= 72; x += 8) box(bx + x, by, 1, 52, '#16405e');
+      for (let y = 0; y <= 52; y += 8) box(bx, by + y, 72, 1, '#16405e');
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(d.p0.canvas, bx + 24, by + 4, 24, 32);
+      ctx.globalAlpha = 1;
+      box(bx + 4, by + 42, 28, 1, '#80d0ff'); box(bx + 40, by + 42, 26, 1, '#80d0ff'); box(bx + 4, by + 46, 18, 1, '#80d0ff');
+      // lamp light
+      ctx.fillStyle = 'rgba(255,200,120,0.10)';
+      ctx.beginPath(); ctx.moveTo(W / 2 - 4, 18); ctx.lineTo(W / 2 - 110, fy); ctx.lineTo(W / 2 + 110, fy); ctx.lineTo(W / 2 + 4, 18); ctx.fill();
+      box(W / 2 - 6, 14, 12, 4, '#5a4a30'); box(W / 2 - 3, 18, 6, 2, '#ffe0a0');
+
+      // figure A in a frame (left)
+      const s = 2.4, pw = 24 * s, ph = 32 * s, ux = W * 0.34 - pw / 2, uy = fy - ph;
+      box(ux - 8, uy - 8, 4, ph + 8, '#4a4f58'); box(ux + pw + 4, uy - 8, 4, ph + 8, '#4a4f58'); box(ux - 8, uy - 10, pw + 16, 4, '#4a4f58');
+      box(ux - 4, uy + ph * 0.42, 8, 3, '#6a7078'); box(ux + pw - 4, uy + ph * 0.42, 8, 3, '#6a7078');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(d.p0.canvas, Math.round(ux), Math.round(uy), pw, ph);
+      // the machine eye is dark until the very end
+      const on = ft > 4 ? (((ft * 12) | 0) % 3 ? 1 : 0.3) : 0;
+      box(ux + 8 * s, uy + 4 * s, 3 * s, 3 * s, '#101214');
+      if (on) { ctx.globalAlpha = on; box(ux + 9 * s, uy + 4 * s, s, 3 * s, '#40e0ff'); box(ux + 8 * s, uy + 5 * s, 3 * s, s, '#40e0ff'); ctx.globalAlpha = 1; }
+      // cables from the frame
+      for (let i = 0; i < 3; i++) box(ux + pw + 8, uy + 10 + i * 18, 18 + i * 6, 1, '#2a2a2a');
+
+      // figure B (the mirrored avatar) with a torch (right)
+      const step = ft > 3.5 ? C.ease((ft - 3.5) / 0.4) * 14 : 0;
+      const hx = W * 0.5 - pw / 2 + step, hy = fy - ph;
+      ctx.drawImage(d.human, Math.round(hx), Math.round(hy), pw, ph);
+      const welding = ft > 0.4 && ft < 3.4;
+      const tx = ux + pw * 0.62, ty = uy + ph * (0.2 + 0.08 * Math.sin(ft * 1.3)); // where the torch touches
+      const hand = { x: hx + 4 * s, y: hy + 21 * s };
+      const tipX = welding ? tx + 4 : hand.x - 4, tipY = welding ? ty : hand.y - 10, n = Math.ceil(Math.hypot(tipX - hand.x, tipY - hand.y));
+      for (let i = 0; i <= n; i++) box(C.lerp(hand.x, tipX, i / n), C.lerp(hand.y, tipY, i / n), 2, 2, i > n - 4 ? '#c8d0d8' : '#5a616c');
+      if (welding) {
+        box(tx - 1, ty - 1, 3, 3, '#ffffff');
+        ctx.fillStyle = 'rgba(160,220,255,0.18)'; ctx.beginPath(); ctx.arc(tx, ty, 10 + rnd() * 4, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 9; i++) box(tx + (rnd() - 0.3) * 22, ty + rnd() * 18 - 4, 1, 1, rnd() < 0.5 ? '#ffe060' : '#ffffff');
+      }
+
+      ctx.fillStyle = 'rgba(255,170,90,0.08)'; ctx.fillRect(0, 0, W, VH);
+      if (((ft * 24) | 0) % 8 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, 0, W, VH); }
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      for (let i = 0; i < 3; i++) ctx.fillRect(0, ((ft * 71 + i * 61) % VH) | 0, W, 1);
+      Font.draw(ctx, Lex.g4, W - 8, 22, '#c8b090', 1, 'right', null);
+      [[Lex.g1, 0.2], [Lex.g2, 1.3], [Lex.g3, 2.6]].forEach(([txt, at], i) => {
+        const str = C.type(txt, ft, at, 32);
+        if (str) Font.draw(ctx, str, 8, 22 + i * 8, i === 2 ? '#ffd040' : '#40e0ff', 1, 'left', null);
+      });
+      C.fade(ctx, W, VH, '#000', 1 - ft * 4);
+      C.fade(ctx, W, VH, '#ffffff', (ft - (L - 0.25)) * 4); // white flash into the next memory
+    },
+
     // Drawn panel P5, three parts (one per line).
     p5(ctx, d, ht, W, VH) {
       const C = Cutscene, L = this.LINE, gy = VH - 40, rnd = Math.random;
