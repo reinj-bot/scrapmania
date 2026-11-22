@@ -78,16 +78,21 @@ const Cutscene = {
   },
   lerp(a, b, k) { return a + (b - a) * k; },
 
-  // A spot `dist` tiles from (x, y) with a clear view of it, facing it.
-  viewpoint(x, y, dist) {
-    // first try spots where no crate, pipe or barrel stands between the camera and the target
-    // (one right in front of the camera fills the whole screen)
-    const props = [...Breakables.list, ...Barrels.list].filter(o => o.alive);
-    const clear = (vx, vy) => props.every(o => {
+  // No crate, pipe or barrel stands between a camera at (vx, vy) and (x, y).
+  propsClear(vx, vy, x, y) {
+    return [...Breakables.list, ...Barrels.list].every(o => {
+      if (!o.alive) return true;
       const lx = x - vx, ly = y - vy, l2 = lx * lx + ly * ly || 1;
       const k = Math.max(0, Math.min(1, ((o.x - vx) * lx + (o.y - vy) * ly) / l2));
       return Math.hypot(vx + lx * k - o.x, vy + ly * k - o.y) > 0.8;
     });
+  },
+
+  // A spot `dist` tiles from (x, y) with a clear view of it, facing it.
+  viewpoint(x, y, dist) {
+    // first try spots where no crate, pipe or barrel stands between the camera and the target
+    // (one right in front of the camera fills the whole screen)
+    const clear = (vx, vy) => this.propsClear(vx, vy, x, y);
     for (const strict of [true, false]) {
       for (const d of [dist, dist + 1, dist - 1, dist + 2, dist - 2, 3]) {
         for (let k = 0; k < 48; k++) {
@@ -417,7 +422,8 @@ const CUTSCENES = {
       d.u = { x: ux, y: uy };
       const reach = Math.min(dist, 1.45), tx = p.x + ux * reach, ty = p.y + uy * reach;
       d.b1 = !Level.isBlocked(tx, ty) && Level.hasLOS(b.x, b.y, tx, ty) ? { x: tx, y: ty } : { x: b.x, y: b.y };
-      const free = (x, y) => !Level.isBlocked(x, y) && Level.hasLOS(x, y, p.x, p.y) && Level.hasLOS(x, y, d.b1.x, d.b1.y);
+      const free = (x, y) => !Level.isBlocked(x, y) && Level.hasLOS(x, y, p.x, p.y) && Level.hasLOS(x, y, d.b1.x, d.b1.y)
+        && Cutscene.propsClear(x, y, p.x, p.y) && Cutscene.propsClear(x, y, d.b1.x, d.b1.y);
       const mx = (p.x + d.b1.x) / 2, my = (p.y + d.b1.y) / 2, nx = -uy, ny = ux;
       d.side = null;
       for (const dd of [3.2, 2.8, 2.4, 2, 1.7, 1.4, 1.1]) {
@@ -425,10 +431,19 @@ const CUTSCENES = {
       }
       if (!d.side) d.side = free(p.x - ux * 1.2, p.y - uy * 1.2) ? { x: p.x - ux * 1.2, y: p.y - uy * 1.2, s: 1 } : { x: p.x - ux * 0.5, y: p.y - uy * 0.5, s: 1 };
       const sg = d.side.s;
-      d.ots = [0.45, 0.3, 0.15].map(k => ({ x: p.x + nx * sg * k - ux * 0.05, y: p.y + ny * sg * k - uy * 0.05 }))
-        .find(c => !Level.isBlocked(c.x, c.y) && Level.hasLOS(c.x, c.y, d.b1.x, d.b1.y)) || d.side;
+      // the Warden's talking shot: from behind your shoulder, far enough back to see all of it
+      d.ots = null;
+      for (const back of [1.8, 1.4, 1, 0.6, 0.2]) {
+        for (const k of [0.9, 0.7, 0.5, -0.5]) {
+          const c = { x: p.x + nx * sg * k - ux * back, y: p.y + ny * sg * k - uy * back };
+          if (!d.ots && !Level.isBlocked(c.x, c.y) && Level.hasLOS(c.x, c.y, d.b1.x, d.b1.y) && Cutscene.propsClear(c.x, c.y, d.b1.x, d.b1.y)) d.ots = c;
+        }
+      }
+      d.ots = d.ots || d.side;
       const fx = d.side.x - p.x, fy = d.side.y - p.y, fl = Math.hypot(fx, fy) || 1;
       d.close = { x: p.x + fx / fl * 1.05, y: p.y + fy / fl * 1.05 };
+      const fd = [1.6, 1.3, 1.05].find(k => !Level.isBlocked(p.x + fx / fl * k, p.y + fy / fl * k) && Cutscene.propsClear(p.x + fx / fl * k, p.y + fy / fl * k, p.x, p.y)) || 1.05;
+      d.faceCam = { x: p.x + fx / fl * fd, y: p.y + fy / fl * fd }; // the close-up on your face, not too tight
       d.a0 = Math.atan2(uy, ux);
       d.crowd = [];
       const types = ['basic', 'heavy', 'ranged', 'basic', 'fast'];
@@ -513,9 +528,9 @@ const CUTSCENES = {
         const k = t < this.TALK ? C.ease((t - this.BACK) / 1.6) : C.ease(lineAt % 1);
         if (shot === 'flash' || shot === 'rec' || shot === 'lab') { game.extraSprites = null; return null; }
         if (shot === 'face') {
-          cam = look(C.lerp(d.close.x, p.x, k * 0.15), C.lerp(d.close.y, p.y, k * 0.15), p.x, p.y, 0.85, 0.68);
+          cam = look(C.lerp(d.faceCam.x, p.x, k * 0.12), C.lerp(d.faceCam.y, p.y, k * 0.12), p.x, p.y, 1, 0.62);
         } else if (shot === 'warden') {
-          cam = look(d.ots.x, d.ots.y, b.x, b.y, 1.3, 1.3);
+          cam = look(d.ots.x, d.ots.y, b.x, b.y, 1.25, 1.05);
         } else {
           const w = (1 - k) * 0.15;
           cam = look(C.lerp(d.side.x, mid.x, w), C.lerp(d.side.y, mid.y, w), mid.x, mid.y, 1.2, 0.95);
