@@ -106,12 +106,11 @@ const CUTSCENES = {
   // The pilot's machine eye boots up: eyelids open, the view sweeps up from the floor.
   intro: {
     length: 5.5,
-    JOKES: [
-      'DOWNLOADING MORE RAM........OK', 'COFFEE...............NOT FOUND', 'LOADING COURAGE.............12%',
-      'TURNING IT OFF AND ON AGAIN.OK', 'CHECKING FOR UPDATES.....SKIPPED', 'SARCASM MODULE......OH GREAT, OK',
-      'AIM ASSIST..................NOPE', 'SOCKS.......................ODD', 'SELF-ESTEEM.............LOADING',
-      'BATTERY.....3%... JUST KIDDING', 'INSTALLING UPDATE 1 OF 437...', 'PRESS ANY KEY.......WHICH ONE?',
-      'NAP MODE.............DISABLED :(', 'LEFT HAND.........STILL ATTACHED', 'DANCE MOVES.............MISSING',
+    JOKES: [ // calm and clever: the pilot is always a step ahead
+      'PATTERNS FOUND.............ALL', 'ESCAPE ROUTES MAPPED.........12', 'CHANCE OF SUCCESS.....RISING',
+      'EVERY MOVE...............PLANNED', 'ROBOT BEHAVIOR........PREDICTED', 'PANIC MODULE..........NOT NEEDED',
+      'WEAK POINTS.................FOUND', 'THINKING 3 MOVES AHEAD.......OK', 'FEAR.........................0%',
+      'FOCUS......................100%', 'LEARNING FROM LAST TIME......OK', 'BLIND SPOTS............COVERED',
     ],
     REFS: [ // Star Wars, FNAF, Minecraft, Cuphead, Among Us
       'NOT THE DROIDS YOU ARE LOOKING FOR', 'THE FORCE...............STRONG', 'MAY THE FORCE..........BE WITH ME',

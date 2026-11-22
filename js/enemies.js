@@ -342,6 +342,7 @@ class Robot {
       if (phase === 3) {
         // worn out: slower, attacks less often and hits softer (robots also spawn less, see spawner.js)
         game.message('THE WARDEN IS WEAKENING - IT HITS SOFTER NOW!', '#60ff80');
+        game.say('COMMAND', 'IT IS WEAKENING, JUST AS YOU CALCULATED. FINISH IT.');
         this.speed *= 0.8;
         this.cooldownBase *= 1.6;
         this.damage = Math.max(1, Math.round(this.damage * 0.6));

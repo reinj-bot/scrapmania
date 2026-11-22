@@ -1286,13 +1286,17 @@ const Art = {
       r(9, 10, 6, 1, '#111111'); r(10, 10, 1, 1, '#e8e4d8'); r(12, 10, 1, 1, '#e8e4d8');
     } else {
       // human face and neck
-      r(8, 3, 9, 8, skin); r(7, 4, 1, 6, skin); r(9, 11, 6, 1, skinDark); r(8, 10, 8, 1, skinDark);
+      r(8, 3, 9, 8, skin); r(7, 4, 1, 6, skin);
       r(17, 5, 1, 2, skinDark); // ear
-      // hair on his left side and top
-      r(12, 2, 5, 2, hair); r(16, 3, 1, 2, hair);
-      // his left eye, brow, nose and mouth
+      // hair on his left side and top, going silver at the temple (he has seen a lot)
+      r(12, 2, 5, 2, hair); r(16, 3, 1, 2, hair); r(16, 4, 1, 1, '#c8ccd0');
+      // his left eye: a calm, level brow and a fine line under the eye
       r(13, 4, 3, 1, hair); r(13, 5, 2, 1, '#ffffff'); r(13, 5, 1, 1, iris); // colored part toward the nose, white on the outside
-      r(12, 7, 1, 2, skinDark); r(10, 9, 5, 1, '#8a4a3a');
+      r(13, 6, 2, 1, skinDark);
+      // nose, a small closed mouth (calm, not grinning) and a neat short beard along the jaw
+      r(12, 7, 1, 2, skinDark); r(11, 9, 3, 1, this.shadeHex(skin, 0.6));
+      const beard = this.shadeHex(hair, 0.9);
+      r(8, 10, 8, 1, beard); r(9, 11, 6, 1, beard); r(16, 8, 1, 2, beard);
       // upper half of his right face is a metal plate with a glowing machine eye
       r(7, 2, 5, 6, metal); r(7, 2, 5, 1, metalLight); r(7, 3, 1, 4, metalLight);
       r(11, 2, 1, 6, metalDark); r(7, 7, 5, 1, metalDark); r(6, 4, 1, 3, metalDark);

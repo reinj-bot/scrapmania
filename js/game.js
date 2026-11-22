@@ -114,6 +114,7 @@ const Game = {
     PlayerShots.reset();
     Mines.reset();
     WardenMoves.reset();
+    Analysis.reset();
     Level.flowFrom = -1;
     Art.buildWeapons(this.settings.avatar);
     HUD.setAvatar(this.settings.avatar);
@@ -135,7 +136,7 @@ const Game = {
         ? 'ENDLESS: SURVIVE AS LONG AS YOU CAN'
         : 'SURVIVE ' + this.formatTime(CONFIG.BOSS_TIME) + ', THEN DESTROY THE WARDEN', '#e0a030');
     }
-    if (this.mode === 'mission') this.say('COMMAND', 'PILOT, YOUR MISSION: DESTROY THE WARDEN AND STAY ALIVE. GOOD LUCK.');
+    if (this.mode === 'mission') this.say('COMMAND', 'PILOT, YOU KNOW THIS PLACE BETTER THAN ANY OF US. DESTROY THE WARDEN AND STAY ALIVE.');
     Sound.startAmbient();
     Music.init();
     Music.setDuck(1);
@@ -229,7 +230,7 @@ const Game = {
     else this.message(this.mode === 'drill' ? Lex.d2 : 'MISSION COMPLETE', '#60ff80');
     // a word over the radio, with a moment to read it before the results
     if (this.mode === 'drill') { this.say('THE WARDEN', Lex.d3 + String(this.settings.username).toUpperCase() + '.', '#ff6040'); this.deathTimer = 3.6; }
-    else if (this.mode === 'mission' && !this.altEnd) { this.say('COMMAND', 'GOOD JOB, PILOT. THE WARDEN IS DOWN. MISSION COMPLETE.'); this.deathTimer = 3.6; }
+    else if (this.mode === 'mission' && !this.altEnd) { this.say('COMMAND', 'FLAWLESS, AS ALWAYS, PILOT. THE WARDEN IS DOWN. MISSION COMPLETE.'); this.deathTimer = 3.6; }
     this.flashScreen('#ffffff', 0.4);
     Sound.stopAmbient();
     Music.play(null);
@@ -442,6 +443,7 @@ const Game = {
     PlayerShots.update(dt, this);
     Mines.update(dt, this);
     WardenMoves.update(dt, this);
+    Analysis.update(dt, this);
     Spawner.update(dt, this);
   },
 
@@ -492,6 +494,7 @@ const Game = {
     const [lr, lg, lb] = Level.lightAt(this.player.x, this.player.y);
     if (this.player.alive) this.weapons.draw(ctx, Math.max(lr, lg, lb) + (this.weapons.fireAnim > 0 ? 0.5 : 0));
     HUD.draw(ctx, this);
+    if (this.state === 'playing') Analysis.draw(ctx, cam);
     const k = this.killCam() && this.player.killer, el = this.deathTotal - this.deathTimer;
     if (k && el > 0.7) {
       const name = k.def.boss ? 'THE WARDEN' : k.elite ? Elites.name(k) : k.def.name;

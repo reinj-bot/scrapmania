@@ -95,6 +95,7 @@ const Elites = {
     Effects.addLight(pad.x, pad.y, [1, 0.8, 0.3], 6, 1.6, 1);
     Sound.play('boss_alarm');
     game.message('WARNING: A MINI-BOSS HAS ENTERED - ' + this.name(r), '#ffd040');
+    game.say('COMMAND', 'A MINI-BOSS. NOTHING YOU HAVE NOT OUTSMARTED BEFORE, PILOT.');
     game.message('POWERS: ' + r.elite.traits.map(t => ELITE_TRAITS[t].name).join(' + '), '#ffd040');
   },
 };

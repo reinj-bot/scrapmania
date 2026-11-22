@@ -53,6 +53,7 @@ const BossFight = {
     this.drain(game, b);
     Cutscene.play(game, CUTSCENES.warden);
     game.message(game.mode === 'endless' ? 'THE WARDEN HAS ARRIVED!' : 'THE WARDEN HAS ARRIVED! DESTROY IT TO WIN', '#ff4020');
+    if (!game.radio) game.say('COMMAND', 'THE WARDEN IS HERE. TRUST YOUR INSTINCTS, PILOT. THEY HAVE NEVER FAILED YOU.');
     Sound.play('boss_roar', 1.2);
     game.shake(0.8);
   },
