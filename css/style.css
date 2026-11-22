@@ -115,6 +115,21 @@ input[type=text]:focus { border-color: #e0a030; }
 
 input[type=range] { accent-color: #e0a030; cursor: pointer; }
 
+/* DRAW PILOT (pixel editor) */
+.designer-inner { width: 76cqw; }
+.designer-body { display: flex; gap: 2cqw; align-items: flex-start; justify-content: center; margin: 1cqh 0; }
+#designer-canvas { height: 62cqh; image-rendering: pixelated; cursor: crosshair; border: 0.2cqw solid #4a5868; touch-action: none; }
+.designer-side { display: flex; flex-direction: column; gap: 1cqh; width: 34cqw; }
+.designer-row { display: flex; gap: 1.2cqw; align-items: flex-start; }
+#designer-preview { height: 16cqh; background: #0d1014; border: 0.2cqw solid #2a3440; }
+.designer-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6cqw; flex: 1; }
+.designer-tools button { font-size: 0.8em; padding: 0.5cqw 0.3cqw; }
+.designer-tools button.active, .swatch.active { outline: 0.25cqw solid #e0a030; outline-offset: 0.1cqw; }
+#designer-palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5cqw; }
+.swatch { height: 3.6cqh; padding: 0; border: 0.15cqw solid #0a0c10; }
+#designer-color { width: 40%; height: 3.6cqh; padding: 0; border: none; background: none; cursor: pointer; }
+.designer-check { color: #c8d0d8; font-size: 0.85em; display: flex; gap: 0.6cqw; align-items: center; cursor: pointer; }
+
 /* progress transfer screen */
 .transfer-inner { width: 70cqw; }
 #transfer-code {

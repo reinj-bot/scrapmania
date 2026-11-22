@@ -1246,6 +1246,7 @@ const Art = {
     const pick = (k, fallback) => (AVATAR_OPTIONS[k][av[k] || 0] || {}).color || fallback;
     const skin = pick('skin', '#d8a07a'), skinDark = this.shadeHex(skin, 0.8), hair = pick('hair', '#3a2a1c'), iris = pick('eyes', '#2a1a10');
     const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(ox + x, oy + y, w, h); };
+    if (av.useArt && av.art) { Designer.draw(ctx, av.art, ox, oy); return; } // your own drawing (DRAW PILOT)
     const helmet = av.helmet, acc = av.accessory;
 
     // things worn on the back go behind everything

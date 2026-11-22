@@ -461,9 +461,7 @@ const CUTSCENES = {
       if (at(fb)) Sound.play('teleport', 0.4);
       if (at(fb + 2 * fk)) Sound.play('zap', 0.5);
       if (at(fb + 3 * fk)) { Sound.play('glass', 1); Sound.play('glass', 0.7); }
-      if (at(fb + 3.7 * fk)) Sound.play('dash', 0.4);
-      if (at(fb + 4.3 * fk)) { Sound.play('stomp', 0.8); Sound.play('player_hurt', 0.4); }
-      if (at(fb + 5.3 * fk)) Sound.play('dash', 0.6);
+      if (at(fb + 3.9 * fk)) Sound.play('dash', 0.6);
       const h0 = this.TALK + this.P5 * this.LINE, L = this.LINE;
       if (at(h0)) Sound.play('teleport', 0.4);
       for (const [k, snd, v] of [[1.8, 'zap', 0.35], [2.4, 'robot_die', 0.35], [3.3, 'robot_die', 0.3], [L + 0.8, 'stomp', 0.4], [L + 1.4, 'stomp', 0.4],
@@ -612,27 +610,18 @@ const CUTSCENES = {
       const broke = ft >= 3, gw = 34, gx = cx - gw, gy = top + 10, gh = bot - top - 22;
       const s = 2.6, pw = 24 * s, ph = 32 * s;
       let px = cx - pw / 2, py = gy + 8 + Math.sin(ft * 2) * 2;
-      let fall = 0; // 0 standing, 1 flat on your face
-      if (ft > 3.6) {
-        px += (Math.min(ft, 4.1) - 3.6) * 60;                              // first steps...
-        if (ft > 4.1) { px += Math.min(ft - 4.1, 0.3) * 70; fall = C.ease((ft - 4.1) / 0.22); } // ...slip
-        if (ft > 5) fall = 1 - C.ease((ft - 5) / 0.3);                      // get up
-        if (ft > 5.3) px += (ft - 5.3) * W * 1.1;                           // and run
-        const running = ft < 4.1 || ft > 5.3;
-        py = gy + 14 - (running ? Math.abs(Math.sin(ft * 14)) * 3 : 0);
+      if (ft > 3.6) { // out of the pod and straight off on the mission
+        const k = Math.min(1, (ft - 3.6) / 2);
+        px += C.ease(k) * W * 0.75;
+        py = gy + 14 - (k > 0 && k < 1 ? Math.abs(Math.sin(ft * 14)) * 3 : 0);
       } else if (broke) py = gy + 8 + (ft - 3) * 10;
       if (!broke) { ctx.fillStyle = 'rgba(40,190,130,0.35)'; ctx.fillRect(gx, gy, gw * 2, gh); }
       ctx.imageSmoothingEnabled = false;
-      ctx.save();
-      ctx.translate(Math.round(px + pw / 2), Math.round(py + ph)); // turn around the feet
-      ctx.rotate(fall * Math.PI / 2);
-      ctx.drawImage(d.p0.canvas, -pw / 2, -ph, pw, ph);
+      ctx.drawImage(d.p0.canvas, Math.round(px), Math.round(py), pw, ph);
       if (ft > 2) {
         ctx.fillStyle = `rgba(80,230,255,${0.5 + 0.4 * Math.abs(Math.sin(ft * 10))})`;
-        ctx.fillRect(Math.round(9 * s - pw / 2), Math.round(5 * s - ph), Math.round(2 * s), Math.round(1.5 * s));
+        ctx.fillRect(Math.round(px + 9 * s), Math.round(py + 5 * s), Math.round(2 * s), Math.round(1.5 * s));
       }
-      ctx.restore();
-      if (ft > 4.3 && ft < 5) Font.draw(ctx, 'SPLAT!', Math.round(px + pw / 2 + ph - 10), Math.round(py + ph - 26), '#ffffff', 2, 'center', '#000');
       if (!broke) {
         ctx.fillStyle = 'rgba(160,255,220,0.12)'; ctx.fillRect(gx, gy, gw * 2, gh);
         ctx.fillStyle = 'rgba(220,255,240,0.35)'; ctx.fillRect(gx + 6, gy + 4, 3, gh - 8);
