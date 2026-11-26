@@ -54,7 +54,6 @@
             </div>
           </div>
           <div class="menu-buttons side-buttons">
-            <button data-act="draw">DRAW PILOT</button>
             <button data-act="help">HOW TO PLAY</button>
             <button data-act="credits">CREDITS</button>
             <button data-act="quit">QUIT</button>
@@ -216,39 +215,6 @@
 
   <!-- CONTROLS (key remapping) -->
   <!-- move progress between copies of the game (js/transfer.js) -->
-  <!-- DRAW PILOT: a pixel editor for your pilot (js/designer.js) -->
-  <div id="designer" class="overlay hidden">
-    <div class="menu-inner designer-inner">
-      <div id="designer-title" class="title"></div>
-      <div class="designer-body">
-        <canvas id="designer-canvas" width="240" height="320"></canvas>
-        <div class="designer-side">
-          <div class="designer-row">
-            <canvas id="designer-preview" class="pixel" width="24" height="32"></canvas>
-            <div class="designer-tools">
-              <button data-tool="pencil">PENCIL</button>
-              <button data-tool="eraser">ERASER</button>
-              <button data-tool="fill">FILL</button>
-              <button data-tool="pick">PICK COLOR</button>
-            </div>
-          </div>
-          <div id="designer-palette"></div>
-          <label class="field slider">ANY COLOR <input type="color" id="designer-color"></label>
-          <div class="menu-buttons">
-            <button id="designer-undo">UNDO</button>
-            <button id="designer-from">COPY MY PILOT</button>
-            <button id="designer-clear">CLEAR</button>
-          </div>
-          <label class="designer-check"><input type="checkbox" id="designer-use"> USE MY DRAWING IN THE GAME</label>
-        </div>
-      </div>
-      <div class="menu-buttons">
-        <button id="designer-save" class="big">SAVE</button>
-        <button id="designer-back" class="big">BACK</button>
-      </div>
-    </div>
-  </div>
-
   <div id="transfer" class="overlay hidden">
     <div class="menu-inner transfer-inner">
       <div id="transfer-title" class="title"></div>
@@ -304,6 +270,7 @@
 <script src="js/audio.js"></script>
 <script src="js/music.js"></script>
 <script src="js/font.js"></script>
+<script src="js/pilot.js"></script>
 <script src="js/art.js"></script>
 <script src="js/map.js"></script>
 <script src="js/renderer.js"></script>
@@ -328,7 +295,7 @@
 <script src="js/bossfight.js"></script>
 <script src="js/wardenmoves.js"></script>
 <script src="js/analysis.js"></script>
-<script src="js/designer.js"></script>
+
 <script src="js/drill.js"></script>
 <script src="js/tutorial.js"></script>
 <script src="js/cutscene.js"></script>

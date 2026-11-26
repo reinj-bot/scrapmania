@@ -26,7 +26,6 @@ const SaveData = {
   defaults() {
     const avatar = {};
     for (const k of Object.keys(AVATAR_OPTIONS)) avatar[k] = 0;
-    avatar.art = ''; avatar.useArt = false; // your own drawing (DRAW PILOT)
     return {
       username: 'RECRUIT',
       difficulty: 10,
@@ -63,8 +62,6 @@ const SaveData = {
       for (const k of Object.keys(AVATAR_OPTIONS)) {
         avatar[k] = this.num(s.avatar && s.avatar[k], 0, AVATAR_OPTIONS[k].length - 1, 0);
       }
-      avatar.art = s.avatar && Designer.valid(s.avatar.art) ? s.avatar.art : '';
-      avatar.useArt = !!(avatar.art && s.avatar.useArt);
       return {
         username: typeof s.username === 'string' && s.username.trim() ? s.username.slice(0, 12) : d.username,
         difficulty: Difficulty.clamp(s.difficulty),

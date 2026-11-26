@@ -14,7 +14,7 @@ const Menu = {
       main: $('menu'), pause: $('pause'), over: $('gameover'), records: $('records'),
       challenges: $('challenges'), controls: $('controls-screen'), story: $('story'),
       splash: $('splash'), title: $('title-screen'), options: $('options'),
-      confirm: $('confirm'), help: $('help'), credits: $('credits'), transfer: $('transfer'), designer: $('designer'),
+      confirm: $('confirm'), help: $('help'), credits: $('credits'), transfer: $('transfer'),
     };
     const s = game.settings;
 
@@ -178,7 +178,6 @@ const Menu = {
       else if (act === 'quit') this.confirmQuit();
       else if (act === 'help') { this.backTo = 'main'; this.showHelp(); }
       else if (act === 'credits') { this.backTo = 'main'; this.showCredits(); }
-      else if (act === 'draw') { Designer.open(game); this.show('designer'); }
       else if (act === 'controls') { this.backTo = game.state === 'paused' ? 'pause' : 'main'; this.showKeys(); }
       else if (act === 'options') {
         this.backTo = game.state === 'paused' ? 'pause' : 'main';

@@ -1246,7 +1246,7 @@ const Art = {
     const pick = (k, fallback) => (AVATAR_OPTIONS[k][av[k] || 0] || {}).color || fallback;
     const skin = pick('skin', '#d8a07a'), skinDark = this.shadeHex(skin, 0.8), hair = pick('hair', '#3a2a1c'), iris = pick('eyes', '#2a1a10');
     const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(ox + x, oy + y, w, h); };
-    if (av.useArt && av.art) { Designer.draw(ctx, av.art, ox, oy); return; } // your own drawing (DRAW PILOT)
+    if (PILOT_FIXED) { this.drawPixels(ctx, PILOT_ART, ox, oy); return; } // the fixed pilot model (js/pilot.js)
     const helmet = av.helmet, acc = av.accessory;
 
     // things worn on the back go behind everything
@@ -1322,6 +1322,16 @@ const Art = {
     if (acc === 4) { for (let i = 0; i < 9; i++) { r(7 + i, 13 + i, 2, 1, '#6a4a20'); if (i % 2 === 0) r(8 + i, 12 + i, 1, 1, '#d0b040'); } }
   },
 
+  // Draws a 24 x 32 pixel string ('rrggbb' per pixel, '......' = see-through).
+  drawPixels(ctx, art, ox = 0, oy = 0) {
+    for (let i = 0; i < 24 * 32; i++) {
+      const c = art.slice(i * 6, i * 6 + 6);
+      if (c === '......') continue;
+      ctx.fillStyle = '#' + c;
+      ctx.fillRect(ox + i % 24, oy + Math.floor(i / 24), 1, 1);
+    }
+  },
+
   avatarCanvas(av) {
     const c = document.createElement('canvas');
     c.width = 24; c.height = 32;
@@ -1346,7 +1356,7 @@ const Art = {
   // ---------- weapons (first-person view) ----------
   // Builds every weapon in a few brightness levels so the gun gets darker in dark rooms.
   buildWeapons(av) {
-    const glove = this.shadeHex(AVATAR_OPTIONS.suit[av.suit].color, 0.8);
+    const glove = this.shadeHex(PILOT_FIXED ? PILOT_SUIT : AVATAR_OPTIONS.suit[av.suit].color, 0.8);
     const gloveLight = this.shadeHex(glove, 1.35);
     const gloveDark = this.shadeHex(glove, 0.65);
     const skin = AVATAR_OPTIONS.gunSkin[av.gunSkin || 0] || AVATAR_OPTIONS.gunSkin[0];
