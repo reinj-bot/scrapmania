@@ -269,8 +269,8 @@ const Menu = {
       (p ? `<div class="prestige-line${p >= PRESTIGE_MAX ? ' max' : ''}">${p >= PRESTIGE_MAX ? 'PRESTIGE MAX' : 'PRESTIGE ' + p}</div>` : '') +
       `<div class="xp-bar"><div style="width:${Math.round(r.progress * 100)}%"></div></div>` +
       `<div class="rank-xp">${r.next ? r.xp + ' / ' + r.nextXp + ' XP' : r.xp + ' XP - MAX RANK'}</div>` +
-      (Records.canPrestige() ? '<button id="prestige-btn">PRESTIGE</button>' : '') +
-      this.quickStats();
+      (Records.canPrestige() ? '<button id="prestige-btn">PRESTIGE</button>' : '');
+    this.$('records-box').innerHTML = this.quickStats();
     const btn = this.$('prestige-btn');
     if (btn) btn.addEventListener('click', () => { Sound.play('click'); this.confirmPrestige(); });
   },
@@ -291,17 +291,22 @@ const Menu = {
     this.show('confirm');
   },
 
-  // Small stats under the XP bar: best score, Wardens defeated, games played, the highest difficulty
-  // beaten, and the fastest Mission win on (up to) your 5 highest difficulties.
+  // The RECORDS column (right side of the main menu): your stats, and your best in every mode.
   quickStats() {
-    const t = Records.data.totals, top = Records.highestWin();
+    const t = Records.data.totals, top = Records.highestWin(), f = s => this.game.formatTime(s);
     const row = (name, value) => `<div class="stat-row"><span>${name}</span><span>${value}</span></div>`;
-    let html = `<div class="quick-stats">${row('BEST', t.bests.score || 0)}${row('WARDENS', t.bossKills || 0)}${row('GAMES', t.games || 0)}` +
-      row('TOP DIFF', top || '-') + row('RUSH', (Records.rushTimes()[0] || []).length ? 'D' + Records.rushTimes()[0][0] + ' ' + this.game.formatTime(Records.rushTimes()[0][1]) : '-') + '</div>';
-    const times = Records.bestTimes(5);
-    html += '<div class="quick-stats"><div class="stat-title">BEST TIMES</div>' +
-      (times.length ? times.map(([lv, s]) => row('DIFF ' + lv, this.game.formatTime(s))).join('') : '<div class="stat-row">WIN A MISSION</div>') + '</div>';
-    return html;
+    const group = (title, rows, empty) => `<div class="rec-group"><div class="stat-title">${title}</div>${rows.length ? rows.join('') : '<div class="stat-row">' + empty + '</div>'}</div>`;
+    // Endless: your highest wave (any map, any difficulty)
+    let wave = null;
+    for (const [k, b] of Object.entries(Records.data.best)) {
+      const m = /^([^:]+):(\d+):endless$/.exec(k);
+      if (m && (!wave || (b.wave || 1) > wave.w || ((b.wave || 1) === wave.w && b.time > wave.time))) wave = { w: b.wave || 1, lv: m[2], time: b.time };
+    }
+    return group('STATS', [row('BEST SCORE', t.bests.score || 0), row('WARDENS', t.bossKills || 0), row('GAMES', t.games || 0), row('TOP DIFF', top || '-')], '') +
+      group('MISSION - FASTEST', Records.bestTimes(5).map(([lv, s]) => row('DIFF ' + lv, f(s))), 'WIN A MISSION') +
+      group('BOSS RUSH - FASTEST', Records.rushTimes().slice(0, 3).map(([lv, s]) => row('DIFF ' + lv, f(s))), 'NOT BEATEN YET') +
+      group('ENDLESS - BEST', wave ? [row('WAVE ' + wave.w, 'DIFF ' + wave.lv), row('SURVIVED', f(wave.time))] : [], 'NOT PLAYED YET') +
+      group('CAMPAIGN', [row('CHAPTERS', this.game.settings.chaptersDone + ' / ' + CHAPTERS.length)], '');
   },
 
   // Story screen: a title, a few paragraphs and one button.
