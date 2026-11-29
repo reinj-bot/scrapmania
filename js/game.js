@@ -118,6 +118,7 @@ const Game = {
     BossFight.reset(this);
     if (this.mode === 'rush') BossFight.nextAt = BossFight.RUSH_WAIT;
     this.hitMarker = 0;
+    this.pulledAt = -9;
     this.shakeAmount = 0;
     this.flash = { color: '#fff', t: 0 };
     Effects.reset();

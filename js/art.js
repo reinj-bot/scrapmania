@@ -1285,7 +1285,6 @@ const Art = {
     const pick = (k, fallback) => (AVATAR_OPTIONS[k][av[k] || 0] || {}).color || fallback;
     const skin = pick('skin', '#d8a07a'), skinDark = this.shadeHex(skin, 0.8), hair = pick('hair', '#3a2a1c'), iris = pick('eyes', '#2a1a10');
     const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(ox + x, oy + y, w, h); };
-    if (PILOT_FIXED) { this.drawPixels(ctx, PILOT_ART, ox, oy); return; } // the fixed pilot model (js/pilot.js)
     const helmet = av.helmet, acc = av.accessory;
 
     // things worn on the back go behind everything
@@ -1302,7 +1301,7 @@ const Art = {
     }
 
     // legs: his right leg in suit trousers, his left leg is a machine with a glowing knee
-    r(7, 23, 4, 7, dark); r(7, 23, 1, 7, suit); r(6, 30, 5, 2, '#222428');
+    r(7, 23, 4, 7, dark); r(7, 23, 1, 7, suit); r(6, 30, 5, 2, '#0c0c0e'); // (the game maker's design: black boot)
     r(13, 23, 4, 7, metal); r(13, 23, 1, 7, metalLight); r(13, 26, 4, 1, metalDark); r(14, 26, 2, 1, visor);
     r(16, 24, 1, 2, metalDark); r(13, 30, 5, 2, metalDark); r(13, 30, 5, 1, metal);
 
@@ -1310,13 +1309,14 @@ const Art = {
     r(12, 12, 6, 9, suit); r(12, 12, 6, 1, light); r(15, 14, 1, 5, dark); r(12, 19, 6, 1, dark);
     r(6, 12, 6, 9, metal); r(6, 12, 6, 1, metalLight); r(11, 12, 1, 9, metalDark);
     r(7, 14, 4, 1, metalDark); r(7, 18, 4, 1, metalDark);
-    r(7, 15, 3, 3, black); r(8, 15, 1, 3, visor); r(7, 16, 3, 1, visor);
+    r(7, 15, 3, 3, black); r(8, 15, 1, 3, visor); r(7, 16, 3, 1, visor); r(8, 16, 1, 1, this.shadeHex(visor, 0.55)); // dark heart of the core
     r(6, 21, 12, 2, '#2a2a2a'); r(11, 21, 2, 2, '#c0a040');
 
     // arms in suit sleeves (a metal shoulder cap on the machine side), bare hands
     r(3, 12, 3, 9, suit); r(3, 14, 3, 1, light); r(3, 17, 3, 1, dark); r(3, 12, 3, 2, metal); r(3, 12, 3, 1, metalLight);
     r(18, 12, 3, 9, suit); r(18, 12, 3, 1, light); r(18, 17, 3, 1, dark);
-    r(3, 21, 3, 2, skin); r(18, 21, 3, 2, skin); r(3, 22, 3, 1, skinDark); r(18, 22, 3, 1, skinDark);
+    r(3, 21, 3, 2, skin); r(3, 22, 3, 1, skinDark);
+    r(18, 21, 1, 2, metalLight); r(19, 21, 1, 2, metal); r(20, 21, 1, 2, metalDark); r(19, 22, 1, 1, visor); // a robot hand (the game maker's design)
 
     // head
     if (helmet === 4) {
@@ -1326,15 +1326,15 @@ const Art = {
       r(9, 10, 6, 1, '#111111'); r(10, 10, 1, 1, '#e8e4d8'); r(12, 10, 1, 1, '#e8e4d8');
     } else {
       // human face and neck
-      r(8, 3, 9, 8, skin); r(7, 4, 1, 6, skin); r(10, 11, 5, 1, skinDark); r(15, 10, 1, 1, skinDark); // a soft shadow under the chin
+      r(8, 3, 9, 7, skin); r(8, 10, 8, 1, skin); r(7, 4, 1, 6, skin); r(10, 11, 5, 1, skinDark); // a soft shadow under the chin
       r(17, 5, 1, 2, skinDark); // ear
       // hair on his left side and top, going silver at the temple (he has seen a lot)
-      r(12, 2, 5, 2, hair); r(16, 3, 1, 2, hair); r(16, 4, 1, 1, '#c8ccd0');
+      r(12, 2, 5, 2, hair); r(16, 3, 1, 2, hair);
       // his left eye: a calm, level brow and a fine line under the eye
       r(13, 4, 3, 1, hair); r(13, 5, 2, 1, '#ffffff'); r(13, 5, 1, 1, iris); // colored part toward the nose, white on the outside
       r(13, 6, 2, 1, skinDark);
       // nose and a small, calm closed mouth (not grinning)
-      r(12, 7, 1, 2, skinDark); r(11, 9, 3, 1, this.shadeHex(skin, 0.72));
+      r(12, 7, 1, 1, skinDark); r(11, 9, 3, 1, this.shadeHex(skin, 0.72));
       // upper half of his right face is a metal plate with a glowing machine eye
       r(7, 2, 5, 6, metal); r(7, 2, 5, 1, metalLight); r(7, 3, 1, 4, metalLight);
       r(11, 2, 1, 6, metalDark); r(7, 7, 5, 1, metalDark); r(6, 4, 1, 3, metalDark);
@@ -1361,16 +1361,6 @@ const Art = {
     if (acc === 4) { for (let i = 0; i < 9; i++) { r(7 + i, 13 + i, 2, 1, '#6a4a20'); if (i % 2 === 0) r(8 + i, 12 + i, 1, 1, '#d0b040'); } }
   },
 
-  // Draws a 24 x 32 pixel string ('rrggbb' per pixel, '......' = see-through).
-  drawPixels(ctx, art, ox = 0, oy = 0) {
-    for (let i = 0; i < 24 * 32; i++) {
-      const c = art.slice(i * 6, i * 6 + 6);
-      if (c === '......') continue;
-      ctx.fillStyle = '#' + c;
-      ctx.fillRect(ox + i % 24, oy + Math.floor(i / 24), 1, 1);
-    }
-  },
-
   avatarCanvas(av) {
     const c = document.createElement('canvas');
     c.width = 24; c.height = 32;
@@ -1395,7 +1385,7 @@ const Art = {
   // ---------- weapons (first-person view) ----------
   // Builds every weapon in a few brightness levels so the gun gets darker in dark rooms.
   buildWeapons(av) {
-    const glove = this.shadeHex(PILOT_FIXED ? PILOT_SUIT : AVATAR_OPTIONS.suit[av.suit].color, 0.8);
+    const glove = this.shadeHex(AVATAR_OPTIONS.suit[av.suit].color, 0.8);
     const gloveLight = this.shadeHex(glove, 1.35);
     const gloveDark = this.shadeHex(glove, 0.65);
     const skin = AVATAR_OPTIONS.gunSkin[av.gunSkin || 0] || AVATAR_OPTIONS.gunSkin[0];

@@ -303,6 +303,7 @@ class Robot {
         const tx = (this.x - p.x) / dist, ty = (this.y - p.y) / dist;
         if (p.dashX * tx + p.dashY * ty < 0.3) { this.breakPull(game); return; }
       }
+      game.pulledAt = game.time; // the HUD shows a blue overlay while you're being pulled
       const s = d.pullSpeed * dt * Math.max(0, Math.min(1, (dist - 1.2) / 1.5)); // eases off right next to it
       if (s > 0) Level.move(p, (this.x - p.x) / dist * s, (this.y - p.y) / dist * s, CONFIG.PLAYER_RADIUS);
       if (Math.random() < dt * 24) {

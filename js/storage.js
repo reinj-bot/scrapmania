@@ -26,6 +26,7 @@ const SaveData = {
   defaults() {
     const avatar = {};
     for (const k of Object.keys(AVATAR_OPTIONS)) avatar[k] = 0;
+    Object.assign(avatar, { suit: 2, hair: 1, eyes: 3, visor: 1, accessory: 4 }); // the game maker's pilot: red suit, black hair, red cyber eye, bandolier
     return {
       username: 'RECRUIT',
       difficulty: 10,

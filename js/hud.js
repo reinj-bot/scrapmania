@@ -178,6 +178,15 @@ const HUD = {
     this.radio(ctx, game, W, VH);
 
     // full-screen color washes
+    if (game.time - (game.pulledAt ?? -9) < 0.12) {
+      // a Magnet Bot is pulling you: a pulsing blue tint with thick glowing edges
+      const k = 0.5 + 0.5 * Math.sin(game.time * 14);
+      ctx.fillStyle = `rgba(40,140,255,${0.12 + 0.08 * k})`; ctx.fillRect(0, 0, W, VH);
+      ctx.fillStyle = `rgba(80,190,255,${0.35 + 0.25 * k})`;
+      const e = 3 + Math.round(k * 2);
+      ctx.fillRect(0, 0, W, e); ctx.fillRect(0, VH - e, W, e); ctx.fillRect(0, 0, e, VH); ctx.fillRect(W - e, 0, e, VH);
+      Font.draw(ctx, 'MAGNET PULL - DASH SIDEWAYS OR BACK!', W / 2, VH - 58, k > 0.3 ? '#a0e0ff' : '#ffffff', 1, 'center');
+    }
     if (p.hurtTimer > 0) {
       ctx.fillStyle = `rgba(255,0,0,${Math.min(0.45, p.hurtTimer * 1.3)})`;
       ctx.fillRect(0, 0, W, VH);
