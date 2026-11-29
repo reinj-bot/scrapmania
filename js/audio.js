@@ -127,10 +127,6 @@ const Sound = {
         T(0.3, { type: 'sine', freq: 520, freqEnd: 1250, gain: 0.14 });
         T(0.3, { type: 'triangle', freq: 780, freqEnd: 1870, gain: 0.07 });
         break;
-      case 'jump': // spring and whoosh
-        T(0.16, { type: 'square', freq: 180, freqEnd: 520, gain: 0.08 });
-        N(0.22, { type: 'bandpass', freq: 700, freqEnd: 2600, gain: 0.25 });
-        break;
       case 'tesla': // a fat electric crack with a falling hum
         T(0.18, { type: 'sawtooth', freq: 220, freqEnd: 60, gain: 0.22 });
         T(0.08, { type: 'square', freq: 2400, freqEnd: 600, gain: 0.08 });

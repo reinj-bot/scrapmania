@@ -38,11 +38,9 @@ class Robot {
     this.strafeTimer = 0;
     this.wanderAngle = Math.random() * Math.PI * 2;
     this.mirror = Math.random() < 0.5;
-    this.mineTimer = 2 + Math.random() * 2;      // sapper
     this.healTimer = 1;                          // medic
-    this.leapCooldown = 1.5 + Math.random();     // jumper
-    this.leap = null;
-    this.jumpZ = 0;
+    this.pullState = 'rest';                     // magnet bot
+    this.pullTimer = 2 + Math.random() * 2;
     this.hatch = 4;                              // egg
     this.eggTimer = 3;                           // lead
   }
@@ -113,8 +111,7 @@ class Robot {
     }
     if (this.def.lead) Drill.leadTick(this, dt, game);
     if (this.def.medic) { if (this.pain <= 0) this.updateMedic(dt, game, dist); return; }
-    if (this.def.sapper) this.updateSapper(dt, game);
-    if (this.def.jumper && this.updateJumper(dt, game, dx, dy, dist, sees)) return;
+    if (this.def.magnet) this.updateMagnet(dt, game, dist, sees);
 
     // attack wind-up: stand still, then strike
     if (this.windup > 0) {
@@ -240,14 +237,6 @@ class Robot {
     game.playAt('launch', this.x, this.y, 0.9);
   }
 
-  // ---- sapper: drops a mine every few seconds while it is after you (3 at most at a time) ----
-  updateSapper(dt, game) {
-    this.mineTimer -= dt;
-    if (!this.alerted || this.mineTimer > 0) return;
-    this.mineTimer = 3.5 + Math.random() * 2;
-    if (Mines.count(this) < 3 && !Level.isBlocked(this.x, this.y)) Mines.place(this.x, this.y, this, game);
-  }
-
   // ---- medic: stays near hurt robots (away from you) and repairs them ----
   updateMedic(dt, game, dist) {
     const p = game.player, def = this.def;
@@ -304,32 +293,53 @@ class Robot {
     Effects.burst(r.x, r.y, r.def.height * 0.5, { count: 8, colors: ['#40ff80', '#ffffff'], speed: 1, up: 1.2, size: 0.03, life: 0.5, gravity: -0.5 });
   }
 
-  // ---- jumper: leaps at you, slams down where it lands ----
-  updateJumper(dt, game, dx, dy, dist, sees) {
-    if (this.leap) {
-      const L = this.leap;
-      L.t += dt;
-      const k = Math.min(1, L.t / L.dur);
-      Level.move(this, L.vx * dt, L.vy * dt, this.def.radius);
-      this.jumpZ = Math.sin(k * Math.PI) * 0.9;
-      if (k >= 1) {
-        this.leap = null; this.jumpZ = 0;
-        this.leapCooldown = 2.5 + Math.random() * 1.5;
-        const p = game.player, pd = Math.hypot(p.x - this.x, p.y - this.y);
-        Effects.burst(this.x, this.y, 0.05, { count: 14, colors: ['#8a8a8a', '#5a5a5a', '#ff40a0'], speed: 2.2, up: 1.2, size: 0.04, life: 0.45, bright: false });
-        game.playAt('stomp', this.x, this.y, 0.6);
-        if (pd < 1.4 && p.alive) p.hurt(Math.round(this.damage * 1.3), game, this);
+  // ---- magnet bot: pulls you in from mid range; dashing sideways or away breaks the pull ----
+  updateMagnet(dt, game, dist, sees) {
+    const p = game.player, d = this.def;
+    this.pullTimer -= dt;
+    if (this.pullState === 'pull') {
+      if (!sees || dist > d.pullRange || !p.alive || this.pain > 0) { this.pullState = 'rest'; this.pullTimer = 2; return; }
+      if (p.dashTime > 0) {
+        const tx = (this.x - p.x) / dist, ty = (this.y - p.y) / dist;
+        if (p.dashX * tx + p.dashY * ty < 0.3) { this.breakPull(game); return; }
       }
-      return true;
+      const s = d.pullSpeed * dt * Math.max(0, Math.min(1, (dist - 1.2) / 1.5)); // eases off right next to it
+      if (s > 0) Level.move(p, (this.x - p.x) / dist * s, (this.y - p.y) / dist * s, CONFIG.PLAYER_RADIUS);
+      if (Math.random() < dt * 24) {
+        const k = Math.random();
+        Effects.burst(p.x + (this.x - p.x) * k, p.y + (this.y - p.y) * k, 0.5 + 0.3 * k, { count: 1, colors: ['#40c0ff', '#c0f0ff', '#ff4040'], speed: 0.2, up: 0.1, size: 0.03, life: 0.25, gravity: 0 });
+      }
+      if (this.pullTimer <= 0) { this.pullState = 'rest'; this.pullTimer = d.pullRest; }
+    } else if (this.pullTimer <= 0 && this.alerted && sees && dist < d.pullRange && dist > 1.8 && p.alive && this.pain <= 0) {
+      this.pullState = 'pull';
+      this.pullTimer = d.pullTime;
+      game.playAt('teleport', this.x, this.y, 0.45);
+      if (!game.magnetTold) { game.magnetTold = true; game.message('MAGNET BOT! DASH SIDEWAYS OR BACK TO BREAK FREE', '#60c0ff'); }
     }
-    this.leapCooldown -= dt;
-    if (this.alerted && sees && dist > 2.5 && dist < 7 && this.leapCooldown <= 0 && this.windup <= 0 && this.pain <= 0) {
-      const dur = 0.6, reach = dist - 0.6;
-      this.leap = { t: 0, dur, vx: dx / dist * reach / dur, vy: dy / dist * reach / dur };
-      game.playAt('jump', this.x, this.y, 0.8);
-      return true;
+  }
+
+  breakPull(game) {
+    this.pullState = 'rest';
+    this.pullTimer = this.def.pullRest + 1;
+    const p = game.player;
+    Effects.burst(p.x, p.y, 0.6, { count: 12, colors: ['#40c0ff', '#ffffff'], speed: 2, up: 1, size: 0.03, life: 0.35 });
+    game.playAt('zap', this.x, this.y, 0.5);
+  }
+
+  // ---- splitter: breaks into small Shards ----
+  split(game) {
+    const n = this.def.splits;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random();
+      let x = this.x + Math.cos(a) * 0.4, y = this.y + Math.sin(a) * 0.4;
+      if (Level.isBlocked(x, y)) { x = this.x; y = this.y; }
+      const s = new Robot('shard', x, y, this.diff, true);
+      s.state = 'active';
+      s.knockX = Math.cos(a) * 3; s.knockY = Math.sin(a) * 3;
+      game.robots.push(s);
     }
-    return false;
+    Effects.burst(this.x, this.y, 0.6, { count: 16, colors: ['#ff8020', '#ffe040', '#ffffff'], speed: 2.5, up: 2, size: 0.04, life: 0.5 });
+    if (!game.splitTold) { game.splitTold = true; game.message('THE SPLITTER BROKE INTO SHARDS! (EXPLOSIONS STOP THE SPLIT)', '#ff9040'); }
   }
 
   // ---- boss ----
@@ -444,6 +454,7 @@ class Robot {
     if (this.def.boss && source === 'bomber') return; // its own Bombers don't hurt it
     if (source) this.lastHit = source;
     if (this.state === 'spawning') this.state = 'active';
+    this.lastExplosive = explosive; // a Splitter destroyed by an explosion doesn't split
     if (this.charge && this.charge.stun) amount *= WardenMoves.STUN_DAMAGE; // the dizzy Warden takes extra damage
     if (this.def.shield && !explosive && this.windup <= 0 && this.shieldDown <= 0) {
       amount *= this.def.shield;
@@ -470,6 +481,7 @@ class Robot {
     this.state = 'dying';
     this.timer = 0.45;
     this.windup = 0;
+    if (this.def.splits && !this.lastExplosive) this.split(game);
     if (this.def.explodes) {
       // nothing left of a bomber: the blast is the whole show
       this.state = 'wreck';
@@ -508,8 +520,8 @@ class Robot {
     else if (this.state === 'wreck') { img = frames.wreck; fade = Math.min(1, this.timer / 1.5); z = 0; }
     else if (this.windup > 0 || this.shieldDown > 0) img = frames.attack;
     else img = ((this.animTime * speed) | 0) & 1 ? frames.walk1 : frames.walk0;
-    if (this.leap) img = frames.attack;
-    if (this.alive) z += this.jumpZ;
+    let pullGlow = 0;
+    if (this.def.magnet && this.pullState === 'pull' && this.alive) { img = frames.attack; if (((this.animTime * 10) | 0) & 1) pullGlow = 0xffffc040; }
 
     if (this.def.teleport && this.alive) {
       // ghostly flicker, fading out/in while teleporting
@@ -518,7 +530,7 @@ class Robot {
       if (this.phase === 'in') fade *= 1 - this.phaseTimer / 0.35;
     }
     if (this.def.explodes && this.windup > 0 && ((this.animTime * 12) | 0) % 2) flash = 0.7; // about to blow
-    let outline = this.elite && this.state !== 'wreck' ? this.elite.outline : 0;
+    let outline = pullGlow || (this.elite && this.state !== 'wreck' ? this.elite.outline : 0);
     if (this.def.boss && this.alive) {
       // the Warden about to charge (and while it runs) blinks red; dizzy after a crash it wobbles
       if ((this.windup > 0 && this.nextAttack === 'charge') || (this.charge && !this.charge.stun)) {

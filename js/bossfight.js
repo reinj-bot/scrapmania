@@ -81,7 +81,7 @@ const BossFight = {
     const n = Math.round(list.length * 0.75);
     for (const r of list.slice(0, n)) {
       r.state = 'drain'; r.timer = this.DRAIN_TIME + Math.random() * 0.6; r.drainTotal = r.timer;
-      r.windup = 0; r.leap = null; r.jumpZ = 0;
+      r.windup = 0; r.pullState = 'rest';
     }
     if (!n) return;
     game.message('THE ROBOTS ARE FEEDING THEIR ENERGY TO THE WARDEN!', '#ff40a0');
@@ -139,7 +139,7 @@ const BossFight = {
     game.robots = []; game.pickups = []; game.boss = null; game.miniBoss = null;
     this.nextAt = game.time + this.RUSH_WAIT;
     this.warned = {};
-    Effects.reset(); PlayerShots.reset(); Mines.reset(); WardenMoves.reset(); MapEvents.reset();
+    Effects.reset(); PlayerShots.reset(); WardenMoves.reset(); MapEvents.reset();
     Level.flowFrom = -1;
     Spawner.reset(game);
     game.addVaults();

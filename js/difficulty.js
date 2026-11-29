@@ -35,8 +35,8 @@ const Difficulty = {
       shield: level >= 8 ? (level - 7) * 0.5 : 0,
       phantom: level >= 10 ? (level - 9) * 0.5 : 0,
       carrier: level >= 12 ? (level - 11) * 0.3 : 0,
-      jumper: level >= 5 ? (level - 4) * 0.5 : 0,
-      sapper: level >= 6 ? (level - 5) * 0.45 : 0,
+      splitter: level >= 5 ? (level - 4) * 0.5 : 0,
+      magnet: level >= 6 ? (level - 5) * 0.45 : 0,
       medic: level >= 9 ? (level - 8) * 0.35 : 0,
     };
   },

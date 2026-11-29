@@ -21,7 +21,6 @@ const Blast = {
     }
     if (pd < R && Level.hasLOS(x, y, p.x, p.y)) p.hurt(Math.round(5 + o.playerDamage * (1 - pd / R)), game, o.owner);
     Breakables.blast(x, y, R, game);
-    Mines.blast(x, y, R);
     CrackedWalls.blast(x, y, R, game);
     for (const b of Barrels.list) {
       if (b.alive && Math.hypot(b.x - x, b.y - y) < R) Barrels.ignite(b, 0.12 + Math.random() * 0.12);

@@ -140,21 +140,28 @@ const ROBOTS = {
     windup: 0.8, radius: 0.45, height: 1.4, score: 400, knockResist: 0.95,
     carrier: true, keepDistance: 6, maxMinis: 3,
   },
-  // Keeps its distance and drops mines (js/mines.js) that blow up when you step close.
-  sapper: {
-    name: 'SAPPER', hp: 55, speed: 2.1, damage: 24, attackRange: 0, attackCooldown: 9,
-    windup: 0.3, radius: 0.3, height: 0.9, score: 160, knockResist: 0.2, keepDistance: 4.5, sapper: true,
+  // Breaks into `splits` Shards when destroyed - unless an explosion destroys it.
+  splitter: {
+    name: 'SPLITTER', hp: 110, speed: 1.5, damage: 14, attackRange: 1.4, attackCooldown: 1.4,
+    windup: 0.45, radius: 0.42, height: 1.15, score: 220, knockResist: 0.5, splits: 3,
+  },
+  // What a Splitter breaks into: small, fast and fragile.
+  shard: {
+    name: 'SHARD', hp: 18, speed: 3.4, damage: 5, attackRange: 1.0, attackCooldown: 0.8,
+    windup: 0.2, radius: 0.22, height: 0.5, score: 40, knockResist: 0, noSpawn: true,
+  },
+  // Pulls you toward it with its coil from mid range (pullTime s, then a rest). Slower than you walk,
+  // and a dash sideways or backward breaks the pull.
+  magnet: {
+    name: 'MAGNET BOT', hp: 120, speed: 1.4, damage: 8, attackRange: 1.3, attackCooldown: 1.6,
+    windup: 0.4, radius: 0.38, height: 1.05, score: 240, knockResist: 0.4, keepDistance: 4.5,
+    magnet: true, pullRange: 7, pullSpeed: 1.7, pullTime: 2.2, pullRest: 3.5,
   },
   // Never attacks: hovers behind the others and repairs them (15% every 2 s within 2.8 tiles).
   medic: {
     name: 'MEDIC BOT', hp: 70, speed: 1.9, damage: 0, attackRange: 0, attackCooldown: 9,
     windup: 0.3, radius: 0.3, height: 0.95, z: 0.12, score: 220, knockResist: 0.2,
     medic: true, healRange: 2.8, heal: 0.15, healEvery: 2,
-  },
-  // Leaps at you from 2.5-7 tiles away and slams down where it lands.
-  jumper: {
-    name: 'JUMPER', hp: 45, speed: 2.3, damage: 14, attackRange: 1.2, attackCooldown: 1.1,
-    windup: 0.3, radius: 0.3, height: 0.9, score: 170, knockResist: 0.1, jumper: true,
   },
   // The boss. Arrives after CONFIG.BOSS_TIME; destroy it to win. Gets meaner as it loses health:
   // phase 1 plasma volleys, phase 2 adds ground stomps and calls in Bombers, phase 3 (below 33%) is worn out: slower, softer and rarer attacks.

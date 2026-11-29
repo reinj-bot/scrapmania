@@ -599,9 +599,10 @@ const Art = {
     boss: { body: '#4a4f5a', dark: '#2a2d34', light: '#7a8090', joint: '#16181c', eye: '#ff4020', glow: '#ffd0a0', accent: '#ff60f0' },
     xa: { body: '#5a2a6a', dark: '#2e1438', light: '#9a5ab0', joint: '#14081a', eye: '#80ff40', glow: '#e0ffc0', accent: '#80ff40' },
     xb: { body: '#2a5a3a', dark: '#163020', light: '#5aa070', joint: '#0a140c', eye: '#ff40c0', glow: '#ffd0f0', accent: '#c040ff' },
-    sapper: { body: '#7a6a40', dark: '#463c24', light: '#a89a68', joint: '#1e1a12', eye: '#ff8020', glow: '#ffe0a0', accent: '#d03020' },
+    splitter: { body: '#8a5a2a', dark: '#4a2e14', light: '#c08a4a', joint: '#1e1208', eye: '#ffe040', glow: '#fff8c0', accent: '#ff8020' },
+    shard: { body: '#9a6a32', dark: '#4a2e14', light: '#d09a5a', joint: '#1e1208', eye: '#ffe040', glow: '#fff8c0', accent: '#ff8020' },
     medic: { body: '#d8dde2', dark: '#7a828c', light: '#ffffff', joint: '#3a4048', eye: '#40ff80', glow: '#e0ffe8', accent: '#30c060' },
-    jumper: { body: '#4a5a8a', dark: '#2a3456', light: '#7a8ac0', joint: '#141a2a', eye: '#ff40a0', glow: '#ffd0e8', accent: '#ff40a0' },
+    magnet: { body: '#4a5a6a', dark: '#28323c', light: '#7a8a9a', joint: '#12161a', eye: '#40c0ff', glow: '#e0f4ff', accent: '#ff3030' },
     xq: { body: '#4a7a2a', dark: '#24400f', light: '#8ac050', joint: '#121e08', eye: '#ff3060', glow: '#ffd0e0', accent: '#c0ff40' },
     xe: { body: '#a8c870', dark: '#5a7a30', light: '#e0f0b0', joint: '#2a3a10', eye: '#ff3060', glow: '#ffffff', accent: '#80ff40' },
     mini: { body: '#8a9098', dark: '#50565e', light: '#c0c8d0', joint: '#202428', eye: '#ffb020', glow: '#ffffff', accent: '#ff9a30' },
@@ -761,18 +762,27 @@ const Art = {
       if (atk) { r(14, 23, 4, 5, '#ffe060'); }
     },
 
-    // SAPPER: a squat khaki robot with a rack of red mines on its back and more on its belt
-    sapper(r, f, P) {
+    // SPLITTER: a chunky crate-like robot held together by three glowing seams
+    splitter(r, f, P) {
       const atk = f === 'attack';
-      const leg = (x, up) => { r(x, 23, 4, up ? 5 : 6, P.dark); r(x - 1, up ? 28 : 29, 6, 2, P.joint); };
-      leg(11, f === 'walk1'); leg(17, f === 'walk0');
-      r(7, 10, 18, 3, P.dark); r(8, 8, 4, 2, P.accent); r(14, 8, 4, 2, P.accent); r(20, 8, 4, 2, P.accent);
-      r(9, 12, 14, 11, P.body); r(9, 12, 14, 1, P.light); r(9, 19, 14, 2, P.joint);
-      for (let i = 0; i < 3; i++) r(10 + i * 4, 19, 3, 2, P.accent);
-      r(12, 3, 8, 6, P.body); r(12, 3, 8, 1, P.light); r(13, 5, 6, 2, '#1a1206'); r(14, 5, 4, 1, P.eye);
-      r(6, 13, 3, 8, P.dark);
-      if (atk) { r(22, 20, 3, 7, P.dark); r(21, 27, 5, 2, P.accent); r(22, 26, 3, 1, '#ff6040'); } // placing a mine
-      else r(23, 13, 3, 8, P.dark);
+      const leg = (x, up) => { r(x, 24, 5, up ? 4 : 5, P.dark); r(x - 1, up ? 28 : 29, 7, 2, P.joint); };
+      leg(9, f === 'walk1'); leg(18, f === 'walk0');
+      r(6, 6, 20, 18, P.body); r(6, 6, 20, 1, P.light); r(6, 7, 1, 16, P.light); r(25, 7, 1, 16, P.dark); r(6, 23, 20, 1, P.dark);
+      // the three parts and the seams between them
+      r(12, 6, 1, 18, P.joint); r(19, 6, 1, 18, P.joint); r(12, 12, 1, 3, P.accent); r(19, 16, 1, 3, P.accent);
+      for (const cx of [8, 14, 21]) { r(cx, 9, 3, 3, '#1a0e04'); r(cx + 1, 10, 1, 1, P.eye); } // a core in each part
+      r(8, 15, 3, 2, P.dark); r(14, 15, 3, 2, P.dark); r(21, 15, 3, 2, P.dark);
+      if (atk) { r(2, 9, 4, 4, P.dark); r(26, 9, 4, 4, P.dark); r(1, 8, 2, 2, P.light); r(29, 8, 2, 2, P.light); }
+      else { r(3, 12, 3, 8, P.dark); r(26, 12, 3, 8, P.dark); }
+    },
+    // SHARD: one piece of a Splitter on two little legs
+    shard(r, f, P) {
+      const s = f === 'walk1' ? 1 : 0;
+      r(10, 24 + s, 3, 6 - s, P.joint); r(19, 24 + (1 - s), 3, 5 + s, P.joint);
+      r(8, 12, 16, 12, P.body); r(8, 12, 16, 1, P.light); r(23, 13, 1, 11, P.dark); r(8, 23, 16, 1, P.dark);
+      r(13, 15, 6, 5, '#1a0e04'); r(15, 16, 2, 3, P.eye); r(15, 16, 1, 1, P.glow);
+      r(8, 12, 2, 12, P.joint); // the broken edge
+      if (f === 'attack') { r(4, 14, 4, 3, P.dark); r(24, 14, 4, 3, P.dark); }
     },
     // MEDIC BOT: a white hovering capsule with a green cross and repair arms
     medic(r, f, P) {
@@ -785,20 +795,19 @@ const Art = {
       else { r(7, 11, 3, 7, P.dark); r(22, 11, 3, 7, P.dark); r(7, 18, 3, 1, P.eye); r(22, 18, 3, 1, P.eye); }
       r(12, 22, 8, 2, P.dark); r(13, 24, 6, 1, f === 'walk1' ? P.eye : P.glow); r(14, 25, 4, 1, P.eye); // hover jet
     },
-    // JUMPER: a compact body on two big springs; crouches before it leaps
-    jumper(r, f, P) {
-      const c = f === 'attack' ? 4 : 0, s = f === 'walk1' ? 1 : 0;
-      r(10, 6 + c, 2, 2, P.dark); r(20, 6 + c, 2, 2, P.dark);
-      r(10, 8 + c, 12, 9, P.body); r(10, 8 + c, 12, 1, P.light);
-      r(11, 11 + c, 10, 2, '#14060c'); r(12, 11 + c, 3, 2, P.eye); r(17, 11 + c, 3, 2, P.eye); r(13, 11 + c, 1, 1, P.glow); r(18, 11 + c, 1, 1, P.glow);
-      r(7, 10 + c, 3, 5, P.dark); r(22, 10 + c, 3, 5, P.dark);
-      const springTop = 17 + c, coils = Math.floor((29 - springTop) / 2);
-      for (let i = 0; i < coils; i++) {
-        const y = springTop + i * 2, off = (i + s) % 2 ? 2 : 0;
-        r(9 + off, y, 4, 1, P.light); r(10 + (2 - off), y + 1, 3, 1, P.dark);
-        r(19 + off, y, 4, 1, P.light); r(20 + (2 - off), y + 1, 3, 1, P.dark);
-      }
-      r(8, 29, 7, 2, P.joint); r(17, 29, 7, 2, P.joint); r(9, 29, 5, 1, P.accent); r(18, 29, 5, 1, P.accent);
+    // MAGNET BOT: a steel robot with a big horseshoe coil on its back (red and blue poles)
+    magnet(r, f, P) {
+      const pull = f === 'attack';
+      const leg = (x, up) => { r(x, 23, 4, up ? 5 : 6, P.dark); r(x - 1, up ? 28 : 29, 6, 2, P.joint); };
+      leg(10, f === 'walk1'); leg(18, f === 'walk0');
+      // the coil: a U shape over its head
+      r(6, 1, 4, 12, P.dark); r(22, 1, 4, 12, P.dark); r(6, 0, 20, 3, P.dark); r(7, 0, 18, 1, P.light);
+      r(6, 10, 4, 3, P.accent); r(22, 10, 4, 3, P.eye); // the two poles
+      if (pull) for (const [x, y] of [[11, 5], [14, 4], [17, 5], [12, 8], [19, 8]]) r(x, y, 2, 1, P.glow); // field lines
+      r(10, 9, 12, 14, P.body); r(10, 9, 12, 1, P.light); r(21, 10, 1, 13, P.dark);
+      r(12, 11, 8, 3, '#0a1018'); r(13, 12, 2, 1, P.eye); r(17, 12, 2, 1, P.eye);
+      r(13, 16, 6, 5, P.dark); r(14, 17, 4, 3, pull ? P.glow : P.eye); // the charge core
+      r(7, 14, 3, 7, P.dark); r(22, 14, 3, 7, P.dark);
     },
 
     // XA: hunched, purple, three green eyes, long clawed arms
@@ -1057,13 +1066,6 @@ const Art = {
       r(2, 12, 2, 3, '#ff3020'); r(2, 15, 2, 1, '#ff8060');         // red nose
     });
     S.puddle = this.makeSprite(30, 3, (ctx, r) => { r(4, 0, 22, 3, '#3a9a18'); r(1, 1, 28, 2, '#3a9a18'); r(8, 0, 6, 1, '#a0ff60'); r(18, 1, 5, 1, '#a0ff60'); });
-
-    // a Sapper's mine: a flat disc with a red light (frame 1 = light on)
-    S.mine = [0, 1].map(on => this.makeSprite(12, 6, (ctx, r) => {
-      r(1, 3, 10, 3, '#3a3a3e'); r(2, 2, 8, 1, '#5a5a60'); r(1, 5, 10, 1, '#1e1e22');
-      r(3, 3, 1, 1, '#d0a020'); r(8, 3, 1, 1, '#d0a020');
-      r(5, 0, 2, 2, on ? '#ff3020' : '#601010'); if (on) r(5, 0, 1, 1, '#ffd0c0');
-    }));
 
     // the Tesla Cannon's lightning ball: a crackling core, three flickering frames
     S.tball = [0, 1, 2].map(f => this.makeSprite(16, 16, (ctx, r) => {

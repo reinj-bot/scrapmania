@@ -122,7 +122,6 @@ const Game = {
     this.flash = { color: '#fff', t: 0 };
     Effects.reset();
     PlayerShots.reset();
-    Mines.reset();
     WardenMoves.reset();
     Analysis.reset();
     Level.flowFrom = -1;
@@ -451,7 +450,6 @@ const Game = {
     this.pickups = this.pickups.filter(p => !p.taken && (p.life -= dt) > 0);
     Effects.update(dt, this);
     PlayerShots.update(dt, this);
-    Mines.update(dt, this);
     WardenMoves.update(dt, this);
     Analysis.update(dt, this);
     Spawner.update(dt, this);
@@ -527,13 +525,12 @@ const Game = {
     }
     Effects.addSprites(sprites);
     PlayerShots.addSprites(sprites);
-    Mines.addSprites(sprites, time);
     WardenMoves.addSprites(sprites);
     if (this.extraSprites) sprites.push(...this.extraSprites);
     Teleporters.addSprites(sprites, time);
     MapEvents.addSprites(sprites);
     if (this.chapter) Campaign.addSprites(sprites, time);
-    const lights = this.frameLights(time).concat(PlayerShots.lights(), Mines.lights(time), Gadgets.lights(time), Teleporters.lights(time), Elites.lights(this.robots, time), this.chapter ? Campaign.lights(time) : []);
+    const lights = this.frameLights(time).concat(PlayerShots.lights(), Gadgets.lights(time), Teleporters.lights(time), Elites.lights(this.robots, time), this.chapter ? Campaign.lights(time) : []);
     const pl = CONFIG.PLAYER_LIGHT;
     const blackout = MapEvents.isBlackout(); // your own light gets stronger in a blackout
     lights.push({ x: this.player.x, y: this.player.y, c: pl.color, radius: pl.radius * (blackout ? 1.3 : 1),
@@ -593,17 +590,12 @@ const Game = {
     for (const b of Barrels.list) {
       if (b.alive && inLine(b.x, b.y, Barrels.HIT_RADIUS)) { barrel = b; best = null; }
     }
-    let mine = null; // a Sapper's mine on the floor
-    for (const m of Mines.list) {
-      if (!m.dead && inLine(m.x, m.y, 0.3)) { mine = m; best = null; barrel = null; }
-    }
     const brk = Breakables.onLine(px, py, dx, dy, bestAlong);
     Cosmetics.trail(this, px, py, angle, brk ? brk.along : bestAlong);
     if (brk) {
       Breakables.hit(brk.b, def.damage * this.dmgMult, this);
       return true;
     }
-    if (mine) { Mines.shot(mine, this); return true; }
     if (barrel) {
       Effects.sparks(px + dx * (bestAlong - 0.3), py + dy * (bestAlong - 0.3), 0.4, 5);
       Barrels.ignite(barrel);
