@@ -599,10 +599,10 @@ const Art = {
     boss: { body: '#4a4f5a', dark: '#2a2d34', light: '#7a8090', joint: '#16181c', eye: '#ff4020', glow: '#ffd0a0', accent: '#ff60f0' },
     xa: { body: '#5a2a6a', dark: '#2e1438', light: '#9a5ab0', joint: '#14081a', eye: '#80ff40', glow: '#e0ffc0', accent: '#80ff40' },
     xb: { body: '#2a5a3a', dark: '#163020', light: '#5aa070', joint: '#0a140c', eye: '#ff40c0', glow: '#ffd0f0', accent: '#c040ff' },
-    splitter: { body: '#8a5a2a', dark: '#4a2e14', light: '#c08a4a', joint: '#1e1208', eye: '#ffe040', glow: '#fff8c0', accent: '#ff8020' },
-    shard: { body: '#9a6a32', dark: '#4a2e14', light: '#d09a5a', joint: '#1e1208', eye: '#ffe040', glow: '#fff8c0', accent: '#ff8020' },
+    splitter: { body: '#d07a28', dark: '#7a3e10', light: '#f0a850', joint: '#2a1a0c', eye: '#40e0ff', glow: '#e0ffff', accent: '#ffd020' },
+    shard: { body: '#d07a28', dark: '#7a3e10', light: '#f0a850', joint: '#2a1a0c', eye: '#40e0ff', glow: '#e0ffff', accent: '#ffd020' },
     medic: { body: '#d8dde2', dark: '#7a828c', light: '#ffffff', joint: '#3a4048', eye: '#40ff80', glow: '#e0ffe8', accent: '#30c060' },
-    magnet: { body: '#4a5a6a', dark: '#28323c', light: '#7a8a9a', joint: '#12161a', eye: '#40c0ff', glow: '#e0f4ff', accent: '#ff3030' },
+    magnet: { body: '#5a6470', dark: '#2e343c', light: '#8a96a4', joint: '#14181c', eye: '#ffd040', glow: '#fff4c0', accent: '#ff3030' },
     xq: { body: '#4a7a2a', dark: '#24400f', light: '#8ac050', joint: '#121e08', eye: '#ff3060', glow: '#ffd0e0', accent: '#c0ff40' },
     xe: { body: '#a8c870', dark: '#5a7a30', light: '#e0f0b0', joint: '#2a3a10', eye: '#ff3060', glow: '#ffffff', accent: '#80ff40' },
     mini: { body: '#8a9098', dark: '#50565e', light: '#c0c8d0', joint: '#202428', eye: '#ffb020', glow: '#ffffff', accent: '#ff9a30' },
@@ -762,27 +762,48 @@ const Art = {
       if (atk) { r(14, 23, 4, 5, '#ffe060'); }
     },
 
-    // SPLITTER: a chunky crate-like robot held together by three glowing seams
+    // SPLITTER: three little robot pods docked together with yellow clamps (like a modular robot).
+    // Each pod has its own camera eye and stubby legs - break it and they walk off on their own.
     splitter(r, f, P) {
-      const atk = f === 'attack';
-      const leg = (x, up) => { r(x, 24, 5, up ? 4 : 5, P.dark); r(x - 1, up ? 28 : 29, 7, 2, P.joint); };
-      leg(9, f === 'walk1'); leg(18, f === 'walk0');
-      r(6, 6, 20, 18, P.body); r(6, 6, 20, 1, P.light); r(6, 7, 1, 16, P.light); r(25, 7, 1, 16, P.dark); r(6, 23, 20, 1, P.dark);
-      // the three parts and the seams between them
-      r(12, 6, 1, 18, P.joint); r(19, 6, 1, 18, P.joint); r(12, 12, 1, 3, P.accent); r(19, 16, 1, 3, P.accent);
-      for (const cx of [8, 14, 21]) { r(cx, 9, 3, 3, '#1a0e04'); r(cx + 1, 10, 1, 1, P.eye); } // a core in each part
-      r(8, 15, 3, 2, P.dark); r(14, 15, 3, 2, P.dark); r(21, 15, 3, 2, P.dark);
-      if (atk) { r(2, 9, 4, 4, P.dark); r(26, 9, 4, 4, P.dark); r(1, 8, 2, 2, P.light); r(29, 8, 2, 2, P.light); }
-      else { r(3, 12, 3, 8, P.dark); r(26, 12, 3, 8, P.dark); }
+      const atk = f === 'attack', a = f === 'walk1' ? 1 : 0, b = 1 - a;
+      const pod = (x, y, w, h, eyeX, eyeY, big) => {
+        r(x + 1, y, w - 2, h, P.body); r(x, y + 1, w, h - 2, P.body);           // rounded box
+        r(x + 1, y, w - 2, 1, P.light); r(x, y + 1, 1, h - 3, P.light);
+        r(x + 1, y + h - 1, w - 2, 1, P.dark); r(x + w - 1, y + 2, 1, h - 3, P.dark);
+        r(x + 2, y + h - 3, w - 4, 1, P.dark);                                   // panel line
+        const e = big ? 4 : 3;                                                   // camera lens (goofy: not all the same size)
+        r(eyeX - 1, eyeY - 1, e + 2, e + 2, P.joint); r(eyeX, eyeY, e, e, '#0a1a22');
+        r(eyeX + 1, eyeY + 1, e - 2, e - 2, P.eye); r(eyeX + 1, eyeY + 1, 1, 1, P.glow);
+      };
+      // bottom two pods walk on their own little legs
+      r(6, 27 - a, 2, 3 + a, P.joint); r(11, 27 - b, 2, 3 + b, P.joint); r(5, 30, 4, 2, P.dark); r(10, 30, 4, 2, P.dark);
+      r(19, 27 - b, 2, 3 + b, P.joint); r(24, 27 - a, 2, 3 + a, P.joint); r(18, 30, 4, 2, P.dark); r(23, 30, 4, 2, P.dark);
+      pod(3, 16, 12, 11, 6, 19, false);
+      pod(17, 16, 12, 11, 21, 18, true);
+      // top pod with a wobbly antenna
+      r(15, 0, 2, 2, P.accent); r(15, 2, 1, 3, P.joint);
+      pod(9, 4, 14, 11, 14, 7, false);
+      r(11, 7, 1, 1, P.dark); r(20, 9, 1, 1, P.dark);                           // bolts
+      // the docking clamps (yellow and black, like safety gear)
+      const clamp = (x, y, w, h) => { r(x, y, w, h, P.accent); for (let i = 0; i < w; i += 2) r(x + i, y, 1, h, P.joint); };
+      clamp(14, 19, 4, 4);   // between the bottom pods
+      clamp(11, 14, 3, 3); clamp(18, 14, 3, 3);   // under the top pod
+      // little grabber arms on the top pod
+      if (atk) { r(5, 6, 4, 2, P.dark); r(23, 6, 4, 2, P.dark); r(3, 4, 2, 3, P.light); r(27, 4, 2, 3, P.light); r(3, 8, 2, 1, P.light); r(27, 8, 2, 1, P.light); }
+      else { r(7, 8, 2, 5, P.dark); r(23, 8, 2, 5, P.dark); r(6, 13, 3, 1, P.light); r(23, 13, 3, 1, P.light); }
     },
-    // SHARD: one piece of a Splitter on two little legs
+    // SHARD: one pod that broke off a Splitter - half a yellow clamp still stuck on its side
     shard(r, f, P) {
-      const s = f === 'walk1' ? 1 : 0;
-      r(10, 24 + s, 3, 6 - s, P.joint); r(19, 24 + (1 - s), 3, 5 + s, P.joint);
-      r(8, 12, 16, 12, P.body); r(8, 12, 16, 1, P.light); r(23, 13, 1, 11, P.dark); r(8, 23, 16, 1, P.dark);
-      r(13, 15, 6, 5, '#1a0e04'); r(15, 16, 2, 3, P.eye); r(15, 16, 1, 1, P.glow);
-      r(8, 12, 2, 12, P.joint); // the broken edge
-      if (f === 'attack') { r(4, 14, 4, 3, P.dark); r(24, 14, 4, 3, P.dark); }
+      const a = f === 'walk1' ? 1 : 0, b = 1 - a, atk = f === 'attack', y = atk ? 10 : 8;
+      r(10, 25 - a, 3, 5 + a, P.joint); r(19, 25 - b, 3, 5 + b, P.joint); r(9, 30, 5, 2, P.dark); r(18, 30, 5, 2, P.dark);
+      r(7, y, 18, 17, P.body); r(6, y + 1, 20, 15, P.body);
+      r(7, y, 18, 1, P.light); r(6, y + 1, 1, 13, P.light); r(7, y + 16, 18, 1, P.dark); r(25, y + 2, 1, 13, P.dark);
+      r(8, y + 13, 16, 1, P.dark);
+      r(11, y + 3, 8, 8, P.joint); r(12, y + 4, 6, 6, '#0a1a22'); r(13, y + 5, 4, 4, P.eye); r(13, y + 5, 2, 2, P.glow); // one big camera eye
+      r(15, y - 3, 1, 3, P.joint); r(14, y - 4, 3, 1, P.accent);                // antenna
+      r(26, y + 5, 3, 5, P.accent); r(27, y + 5, 1, 5, P.joint); r(28, y + 6, 1, 1, P.joint); // the broken clamp
+      if (atk) { r(2, y + 6, 4, 2, P.dark); r(1, y + 4, 2, 2, P.light); r(1, y + 8, 2, 2, P.light); }  // snapping grabber
+      else { r(3, y + 7, 3, 4, P.dark); }
     },
     // MEDIC BOT: a white hovering capsule with a green cross and repair arms
     medic(r, f, P) {
@@ -795,19 +816,35 @@ const Art = {
       else { r(7, 11, 3, 7, P.dark); r(22, 11, 3, 7, P.dark); r(7, 18, 3, 1, P.eye); r(22, 18, 3, 1, P.eye); }
       r(12, 22, 8, 2, P.dark); r(13, 24, 6, 1, f === 'walk1' ? P.eye : P.glow); r(14, 25, 4, 1, P.eye); // hover jet
     },
-    // MAGNET BOT: a steel robot with a big horseshoe coil on its back (red and blue poles)
+    // MAGNET BOT: a heavy steel robot carrying a real electromagnet - an iron horseshoe wrapped in
+    // copper wire, fed by a fat cable from the battery on its back. Clamped-down feet so it doesn't
+    // get pulled in itself. Pulling: the copper glows hot and sparks jump between the poles.
     magnet(r, f, P) {
-      const pull = f === 'attack';
-      const leg = (x, up) => { r(x, 23, 4, up ? 5 : 6, P.dark); r(x - 1, up ? 28 : 29, 6, 2, P.joint); };
-      leg(10, f === 'walk1'); leg(18, f === 'walk0');
-      // the coil: a U shape over its head
-      r(6, 1, 4, 12, P.dark); r(22, 1, 4, 12, P.dark); r(6, 0, 20, 3, P.dark); r(7, 0, 18, 1, P.light);
-      r(6, 10, 4, 3, P.accent); r(22, 10, 4, 3, P.eye); // the two poles
-      if (pull) for (const [x, y] of [[11, 5], [14, 4], [17, 5], [12, 8], [19, 8]]) r(x, y, 2, 1, P.glow); // field lines
-      r(10, 9, 12, 14, P.body); r(10, 9, 12, 1, P.light); r(21, 10, 1, 13, P.dark);
-      r(12, 11, 8, 3, '#0a1018'); r(13, 12, 2, 1, P.eye); r(17, 12, 2, 1, P.eye);
-      r(13, 16, 6, 5, P.dark); r(14, 17, 4, 3, pull ? P.glow : P.eye); // the charge core
-      r(7, 14, 3, 7, P.dark); r(22, 14, 3, 7, P.dark);
+      const pull = f === 'attack', a = f === 'walk1' ? 1 : 0, b = 1 - a;
+      const cu = pull ? ['#ffb050', '#ff7a20'] : ['#c87533', '#8a4a1a'];   // copper windings
+      // heavy anchor feet with clamps
+      r(9, 24, 4, 4 - a, P.dark); r(19, 24, 4, 4 - b, P.dark);
+      r(6, 28 - a, 9, 4 + a, P.joint); r(17, 28 - b, 9, 4 + b, P.joint);
+      r(7, 28 - a, 7, 1, P.light); r(18, 28 - b, 7, 1, P.light);
+      r(6, 30, 1, 2, P.accent); r(14, 30, 1, 2, P.accent); r(17, 30, 1, 2, P.accent); r(25, 30, 1, 2, P.accent);
+      // body with cooling fins and a high-voltage warning sign
+      r(9, 13, 14, 11, P.body); r(9, 13, 14, 1, P.light); r(22, 14, 1, 10, P.dark); r(9, 23, 14, 1, P.dark);
+      for (let i = 0; i < 4; i++) { r(6, 14 + i * 2, 3, 1, P.light); r(23, 14 + i * 2, 3, 1, P.light); } // fins
+      r(13, 16, 6, 5, '#ffd020'); r(14, 15, 4, 1, '#ffd020'); r(15, 14, 2, 1, '#ffd020');                 // yellow triangle
+      r(16, 16, 1, 2, P.joint); r(15, 18, 2, 1, P.joint); r(15, 19, 1, 1, P.joint);                      // a little lightning bolt
+      // head: a dome with two mismatched goggles (goofy)
+      r(12, 9, 8, 4, P.body); r(13, 8, 6, 1, P.light); r(12, 9, 1, 3, P.light);
+      r(12, 10, 4, 3, P.joint); r(13, 11, 2, 1, P.eye); r(17, 10, 3, 2, P.joint); r(18, 10, 1, 1, P.eye);
+      if (pull) { r(13, 10, 2, 1, P.joint); r(17, 11, 3, 1, P.joint); }                                  // squinting with effort
+      // the power cable from the battery pack on its back up to the magnet
+      r(23, 10, 3, 4, '#1e2228'); r(24, 9, 2, 1, '#ffd020'); r(25, 5, 2, 5, '#1e2228'); r(24, 4, 2, 2, '#1e2228');
+      // the electromagnet: an iron U, both arms wrapped in copper, held up over its head
+      r(7, 1, 18, 3, '#6a7078'); r(7, 1, 18, 1, '#9aa2ac');                                               // iron bridge
+      r(7, 3, 4, 7, '#6a7078'); r(21, 3, 4, 7, '#6a7078');                                                // iron arms
+      for (let i = 0; i < 6; i++) { r(7, 3 + i, 4, 1, cu[i % 2]); r(21, 3 + i, 4, 1, cu[(i + 1) % 2]); }  // copper coils
+      r(7, 9, 4, 2, '#3a4048'); r(21, 9, 4, 2, '#3a4048');                                                // pole faces
+      r(7, 9, 4, 1, P.accent); r(21, 9, 4, 1, '#3080ff');                                                 // cartoon N / S paint
+      if (pull) for (const [x, y] of [[12, 7], [14, 6], [16, 6], [18, 7], [13, 9], [19, 9]]) r(x, y, 2, 1, '#c0f0ff'); // field arcs
     },
 
     // XA: hunched, purple, three green eyes, long clawed arms
