@@ -32,8 +32,13 @@ const Menu = {
     $('help-title').appendChild(Font.toCanvas('HOW TO PLAY', '#e0a030', '#5a2a08'));
     $('confirm-title').appendChild(Font.toCanvas('QUIT?', '#ff6040', '#400808'));
     $('menu-version').textContent = 'V' + CONFIG.VERSION + ' - REINJ GAMES';
-    $('confirm-yes').addEventListener('click', () => { Sound.play('click'); game.quit(); });
-    $('confirm-no').addEventListener('click', () => { Sound.play('click'); this.show(this.backTo || 'main'); });
+    $('confirm-yes').addEventListener('click', () => {
+      Sound.play('click');
+      const act = this.confirmAction;
+      this.confirmAction = null;
+      if (act) act(); else game.quit();
+    });
+    $('confirm-no').addEventListener('click', () => { Sound.play('click'); this.confirmAction = null; this.show(this.backTo || 'main'); });
     this.lostTitle = Font.toCanvas('SYSTEM FAILURE', '#ff4030', '#400808');
     this.wonTitle = Font.toCanvas('MISSION COMPLETE', '#60ff80', '#0a3a14');
     $('over-title').appendChild(this.lostTitle);
@@ -74,8 +79,8 @@ const Menu = {
       game.resetWorld();
       this.showDifficulty();
     });
-    const modes = ['mission', 'endless', 'campaign'];
-    this.optionRow($('mode-row'), 'MODE', () => s.mode.toUpperCase(), dir => {
+    const modes = ['mission', 'endless', 'campaign', 'rush'];
+    this.optionRow($('mode-row'), 'MODE', () => s.mode === 'rush' ? 'BOSS RUSH' : s.mode.toUpperCase(), dir => {
       s.mode = modes[(modes.indexOf(s.mode) + dir + modes.length) % modes.length];
       this.showDifficulty();
     });
@@ -258,12 +263,32 @@ const Menu = {
   },
 
   showRank() {
-    const r = Records.rank();
+    const r = Records.rank(), p = r.prestige;
     this.$('rank-box').innerHTML =
       `<div class="rank-name">${r.name}</div>` +
+      (p ? `<div class="prestige-line${p >= PRESTIGE_MAX ? ' max' : ''}">${p >= PRESTIGE_MAX ? 'PRESTIGE MAX' : 'PRESTIGE ' + p}</div>` : '') +
       `<div class="xp-bar"><div style="width:${Math.round(r.progress * 100)}%"></div></div>` +
       `<div class="rank-xp">${r.next ? r.xp + ' / ' + r.nextXp + ' XP' : r.xp + ' XP - MAX RANK'}</div>` +
+      (Records.canPrestige() ? '<button id="prestige-btn">PRESTIGE</button>' : '') +
       this.quickStats();
+    const btn = this.$('prestige-btn');
+    if (btn) btn.addEventListener('click', () => { Sound.play('click'); this.confirmPrestige(); });
+  },
+
+  // "Are you sure?" before a prestige (uses the same yes/no screen as QUIT).
+  confirmPrestige() {
+    const next = (Records.data.totals.prestige || 0) + 1, gifts = Cosmetics.prestigeRewards(next);
+    this.backTo = 'main';
+    this.confirmAction = () => {
+      Records.doPrestige();
+      Sound.play('achievement');
+      this.show('main');
+      this.drawAvatar(); this.showCard();
+    };
+    this.$('confirm-title').replaceChildren(Font.toCanvas('PRESTIGE ' + next + '?', '#ffd040', '#4a2a04'));
+    this.$('confirm-text').textContent = 'YOUR RANK STARTS OVER FROM RECRUIT, AND EVERY RANK TAKES MORE XP. YOU KEEP EVERYTHING ELSE.' +
+      (gifts.length ? ' REWARD: ' + gifts.join(', ') + '.' : '');
+    this.show('confirm');
   },
 
   // Small stats under the XP bar: best score, Wardens defeated, games played, the highest difficulty
@@ -272,7 +297,7 @@ const Menu = {
     const t = Records.data.totals, top = Records.highestWin();
     const row = (name, value) => `<div class="stat-row"><span>${name}</span><span>${value}</span></div>`;
     let html = `<div class="quick-stats">${row('BEST', t.bests.score || 0)}${row('WARDENS', t.bossKills || 0)}${row('GAMES', t.games || 0)}` +
-      row('TOP DIFF', top || '-') + '</div>';
+      row('TOP DIFF', top || '-') + row('RUSH', (Records.rushTimes()[0] || []).length ? 'D' + Records.rushTimes()[0][0] + ' ' + this.game.formatTime(Records.rushTimes()[0][1]) : '-') + '</div>';
     const times = Records.bestTimes(5);
     html += '<div class="quick-stats"><div class="stat-title">BEST TIMES</div>' +
       (times.length ? times.map(([lv, s]) => row('DIFF ' + lv, this.game.formatTime(s))).join('') : '<div class="stat-row">WIN A MISSION</div>') + '</div>';
@@ -302,7 +327,8 @@ const Menu = {
     this.$('diff-controls').classList.toggle('hidden', !unlocked);
     const level = s.difficulty;
     const campaign = s.mode === 'campaign';
-    this.$('map-row').classList.toggle('hidden', campaign);
+    const rush = s.mode === 'rush';
+    this.$('map-row').classList.toggle('hidden', campaign || rush);
     this.$('chapter-row').classList.toggle('hidden', !campaign);
     if (this.chapterRowRefresh) this.chapterRowRefresh();
     const d = Difficulty.get(level);
@@ -313,7 +339,13 @@ const Menu = {
       bestText = `BEST HERE: ${best.score} PTS &middot; ${this.game.formatTime(best.time)}` +
         (endless ? ` &middot; WAVE ${best.wave || 1}` : best.won ? ' &middot; WARDEN DEFEATED' : '');
     }
-    this.$('mission-goal').textContent = campaign
+    if (rush) {
+      const t = Records.data.rush[level];
+      bestText = t ? 'FASTEST RUSH HERE: ' + this.game.formatTime(t) : 'BOSS RUSH HERE: NOT BEATEN YET';
+    }
+    this.$('mission-goal').textContent = rush
+      ? 'BOSS RUSH: THE WARDEN ON ALL 3 MAPS, BACK TO BACK. BEAT YOUR FASTEST TIME.'
+      : campaign
       ? 'CAMPAIGN: ' + CHAPTERS.length + ' CHAPTERS TO THE FOUNDRY CORE.'
       : endless
         ? 'ENDLESS: EVERY WARDEN YOU DESTROY BRINGS A HARDER WAVE.'
@@ -362,7 +394,7 @@ const Menu = {
     const t = Records.data.totals, s = this.game.settings, r = Records.rank();
     const list = ACHIEVEMENTS.filter(a => !a.unseen || Records.isUnlocked(a.id));
     const done = list.filter(a => Records.isUnlocked(a.id)).length;
-    const nextGifts = r.next ? Cosmetics.rankRewards(r.next) : [];
+    const nextGifts = r.next && !r.prestige ? Cosmetics.rankRewards(r.next) : [];
     let html = (r.next ? `<div class="rec-totals best">NEXT RANK: ${r.next} AT ${r.nextXp} XP${nextGifts.length ? ' - UNLOCKS ' + nextGifts.join(', ') : ''}</div>` : '') +
       `<div class="rec-totals">RANK ${r.name} (${r.xp} XP) &middot; GAMES ${t.games} &middot; WARDENS DEFEATED ${t.bossKills} &middot; ROBOTS DESTROYED ${t.kills}</div>`;
     html += `<h2>ACHIEVEMENTS ${done} / ${list.length}</h2><div class="goals">`;
@@ -480,6 +512,8 @@ const Menu = {
   },
 
   confirmQuit() {
+    this.confirmAction = null;
+    this.$('confirm-title').replaceChildren(Font.toCanvas('QUIT?', '#ff6040', '#400808'));
     const paused = this.game.state === 'paused';
     this.backTo = paused ? 'pause' : 'main';
     this.$('confirm-text').textContent = paused ? 'THIS GAME WILL NOT BE SAVED. CLOSE SCRAPMANIA?' : 'CLOSE SCRAPMANIA?';
@@ -672,8 +706,9 @@ const Menu = {
       if (r.newBest) extra += '<div class="new-best">NEW BEST SCORE!</div>';
       extra += `<div class="xp">+${r.xpGained} XP</div>`;
       if (r.rankUp) {
-        const gifts = Cosmetics.rankRewards(r.rankUp);
+        const gifts = Records.data.totals.prestige ? [] : Cosmetics.rankRewards(r.rankUp); // after a prestige you already have them
         extra += `<div class="new-best">RANK UP: ${r.rankUp}!${gifts.length ? ' UNLOCKED ' + gifts.join(', ') : ''}</div>`;
+        if (Records.canPrestige()) extra += '<div class="new-best">YOU CAN PRESTIGE NOW - LOOK UNDER YOUR RANK IN THE MAIN MENU</div>';
       }
       const shown = r.unlocked.slice(0, 4);
       for (const a of shown) extra += `<div class="unlock">ACHIEVEMENT: ${a.name}${a.reward ? ' - UNLOCKED ' + a.reward : ''}</div>`;

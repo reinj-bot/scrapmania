@@ -77,7 +77,7 @@ const SaveData = {
         damageNumbers: s.damageNumbers !== false,
         startWeapon: this.num(s.startWeapon, 0, BASE_WEAPONS - 1, d.startWeapon),
         map: LEVELS[s.map] ? s.map : d.map,
-        mode: ['endless', 'campaign'].includes(s.mode) ? s.mode : 'mission',
+        mode: ['endless', 'campaign', 'rush'].includes(s.mode) ? s.mode : 'mission',
         chaptersDone: this.num(s.chaptersDone, 0, CHAPTERS.length, 0),
         chapter: Math.min(this.num(s.chapter, 0, CHAPTERS.length - 1, 0), this.num(s.chaptersDone, 0, CHAPTERS.length, 0)),
         mods: Modifiers.valid(s.mods),

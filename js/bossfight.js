@@ -4,6 +4,9 @@
 // Endless: each Warden you destroy starts a harder wave, and a stronger Warden returns later.
 
 const BossFight = {
+  // Boss Rush: the Warden on all three maps, back to back (it comes RUSH_WAIT s into each map).
+  RUSH_MAPS: ['foundry', 'cryo', 'lava'], RUSH_WAIT: 8,
+
   reset(game) {
     this.nextAt = CONFIG.BOSS_TIME;
     this.cut = null; // the last time cut, for the HUD
@@ -120,8 +123,29 @@ const BossFight = {
       const rare = Math.random() < CONFIG.OVERSEER_CHANCE || game.settings.username === 'DARKSIDE';
       if (rare) { Cutscene.play(game, CUTSCENES.overseer, () => game.overseerKill()); return; }
       if (game.mode === 'endless') { Music.play('fight'); boss.timer = 6; this.nextWave(game); }
+      else if (game.mode === 'rush' && game.rushStage < this.RUSH_MAPS.length - 1) this.nextRushStage(game);
       else game.win();
     });
+  },
+
+  // Boss Rush: on to the next map. You keep your guns, score and time, and get 50 health back.
+  nextRushStage(game) {
+    game.rushStage++;
+    const map = this.RUSH_MAPS[game.rushStage], p = game.player;
+    game.resetWorld(game.mods.includes('dark'), map);
+    const s = Level.playerStart;
+    p.x = s.x; p.y = s.y; p.angle = s.angle;
+    p.hp = Math.min(CONFIG.PLAYER_MAX_HP, p.hp + 50);
+    game.robots = []; game.pickups = []; game.boss = null; game.miniBoss = null;
+    this.nextAt = game.time + this.RUSH_WAIT;
+    this.warned = {};
+    Effects.reset(); PlayerShots.reset(); Mines.reset(); WardenMoves.reset(); MapEvents.reset();
+    Level.flowFrom = -1;
+    Spawner.reset(game);
+    game.addVaults();
+    Music.play('fight');
+    game.flashScreen('#ffffff', 0.5);
+    game.message('WARDEN ' + (game.rushStage + 1) + ' OF ' + this.RUSH_MAPS.length + ': ' + LEVELS[map].name, '#e0a030');
   },
 
   nextWave(game) {

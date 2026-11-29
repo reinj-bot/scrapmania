@@ -70,6 +70,14 @@ const Game = {
     CrackedWalls.init();
   },
 
+  // Every secret vault holds the Tesla Cannon (the 'vault' gun in WEAPONS).
+  addVaults() {
+    const tesla = WEAPONS.findIndex(w => w.vault);
+    for (const r of Level.layout.rooms) {
+      if (r.name.startsWith('SECRET STASH')) this.pickups.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, type: 'weapon', weapon: tesla, vault: true, spot: -1, taken: false, life: Infinity });
+    }
+  },
+
   // ---------- run control ----------
   // opts (optional): { mode, map } - the bonus round starts this way.
   start(opts = {}) {
@@ -87,7 +95,8 @@ const Game = {
     this.altEnd = false;
     Menu.endingShown = false;
     this.diff = this.makeDiff();
-    this.resetWorld(this.mods.includes('dark'), opts.map || (this.chapter ? this.chapter.map : this.settings.map));
+    this.rushStage = 0;
+    this.resetWorld(this.mods.includes('dark'), opts.map || (this.chapter ? this.chapter.map : this.mode === 'rush' ? BossFight.RUSH_MAPS[0] : this.settings.map));
     this.allies = [];
     this.radio = null;
     this.usePrompt = null;
@@ -107,6 +116,7 @@ const Game = {
     this.achTimer = 0;
     Combo.reset();
     BossFight.reset(this);
+    if (this.mode === 'rush') BossFight.nextAt = BossFight.RUSH_WAIT;
     this.hitMarker = 0;
     this.shakeAmount = 0;
     this.flash = { color: '#fff', t: 0 };
@@ -119,11 +129,7 @@ const Game = {
     Art.buildWeapons(this.settings.avatar);
     HUD.setAvatar(this.settings.avatar);
     Spawner.reset(this);
-    // every secret vault holds the Tesla Cannon (the 'vault' gun in WEAPONS)
-    const tesla = WEAPONS.findIndex(w => w.vault);
-    for (const r of Level.layout.rooms) {
-      if (r.name.startsWith('SECRET STASH')) this.pickups.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, type: 'weapon', weapon: tesla, vault: true, spot: -1, taken: false, life: Infinity });
-    }
+    this.addVaults();
     MapEvents.reset();
     Tutorial.start(this);
     if (this.chapter) {
@@ -131,6 +137,8 @@ const Game = {
       this.message('CHAPTER ' + (this.settings.chapter + 1) + ': ' + this.chapter.title, '#e0a030');
     } else if (this.mode === 'drill') {
       this.message(Lex.d1 + this.formatTime(Drill.LENGTH), '#80ff40');
+    } else if (this.mode === 'rush') {
+      this.message('BOSS RUSH: 3 WARDENS, BACK TO BACK. WARDEN 1 OF 3: ' + LEVELS[Level.mapId].name, '#e0a030');
     } else {
       this.message(this.mode === 'endless'
         ? 'ENDLESS: SURVIVE AS LONG AS YOU CAN'
@@ -147,7 +155,7 @@ const Game = {
     this.guide = null;
     Campaign.aux = null;
     this.miniBoss = null;
-    this.miniAt = this.mode === 'campaign' || this.mode === 'drill' ? Infinity : CONFIG.BOSS_TIME / 2;
+    this.miniAt = this.mode === 'campaign' || this.mode === 'drill' || this.mode === 'rush' ? Infinity : CONFIG.BOSS_TIME / 2;
     if (this.mode === 'drill') Drill.start(this);
     this.applyVideo(); // color back after a death
     this.state = 'playing';
@@ -227,10 +235,12 @@ const Game = {
     this.won = true;
     this.deathTimer = 1.4;
     if (this.chapter) this.campaignWon();
-    else this.message(this.mode === 'drill' ? Lex.d2 : 'MISSION COMPLETE', '#60ff80');
+    else this.message(this.mode === 'drill' ? Lex.d2 : this.mode === 'rush' ? 'BOSS RUSH COMPLETE' : 'MISSION COMPLETE', '#60ff80');
+    if (this.mode === 'rush') this.run.flags.rush = true;
     // a word over the radio, with a moment to read it before the results
     if (this.mode === 'drill') { this.say('THE WARDEN', Lex.d3 + String(this.settings.username).toUpperCase() + '.', '#ff6040'); this.deathTimer = 3.6; }
     else if (this.mode === 'mission' && !this.altEnd) { this.say('COMMAND', 'FLAWLESS, AS ALWAYS, PILOT. THE WARDEN IS DOWN. MISSION COMPLETE.'); this.deathTimer = 3.6; }
+    else if (this.mode === 'rush') { this.say('COMMAND', 'THREE WARDENS IN ' + this.formatTime(this.time) + '. NOBODY ELSE COULD HAVE DONE THAT, PILOT.'); this.deathTimer = 3.6; }
     this.flashScreen('#ffffff', 0.4);
     Sound.stopAmbient();
     Music.play(null);

@@ -222,6 +222,23 @@ class WeaponSystem {
   }
 
   // Draws the gun in the bottom middle of the screen, with bob, recoil and reload dip.
+  // The GOLDEN gun skin twinkles: a few bright pixels on the gun itself.
+  sparkle(ctx, img, x, y) {
+    if (!Cosmetics.chosen(this.game, 'gunSkin').sparkle) return;
+    if (!img._solid) {
+      const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data, pts = [];
+      for (let i = 0; i < img.width * img.height; i += 3) if (d[i * 4 + 3] > 200) pts.push(i);
+      img._solid = pts;
+    }
+    const pts = img._solid, t = (performance.now() / 120) | 0;
+    for (let k = 0; k < 5 && pts.length; k++) {
+      const i = pts[(t * 7919 + k * 104729) % pts.length], px = x + i % img.width, py = y + Math.floor(i / img.width);
+      ctx.fillStyle = k % 2 ? '#ffffff' : '#fff6c0';
+      ctx.fillRect(px, py, 1, 1);
+      if (k === 0) { ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 1, 3); }
+    }
+  }
+
   draw(ctx, lightLevel) {
     const p = this.game.player;
     if (this.scoped) return;
@@ -242,7 +259,7 @@ class WeaponSystem {
     if (this.throwAnim > 0) lower = Math.max(lower, Math.sin(this.throwAnim / 0.35 * Math.PI) * 26);
     const x = Math.round(W / 2 - img.width / 2 + 12 * CONFIG.GUN_SCALE + bx + this.lagX);
     const y = Math.round(VH - img.height + 6 + by + lower + this.recoil);
-    if (!tilt) { ctx.drawImage(img, x, y); return; }
+    if (!tilt) { ctx.drawImage(img, x, y); this.sparkle(ctx, img, x, y); return; }
     ctx.save();
     ctx.translate(x + img.width / 2, y + img.height);
     ctx.rotate(-tilt);

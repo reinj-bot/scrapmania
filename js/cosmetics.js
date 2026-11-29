@@ -19,8 +19,21 @@ const Cosmetics = {
 
   isUnlocked(item) {
     if (item.unlock && !Records.isUnlocked(item.unlock)) return false;
-    if (item.rank && this.rankIndex() < RANKS.findIndex(r => r[1] === item.rank)) return false;
+    const prestige = Records.data.totals.prestige || 0;
+    // rank rewards stay yours after a prestige sends your rank back to RECRUIT
+    if (item.rank && !prestige && this.rankIndex() < RANKS.findIndex(r => r[1] === item.rank)) return false;
+    if (item.prestige && prestige < item.prestige) return false;
     return true;
+  },
+
+  // Items a prestige level gives.
+  prestigeRewards(level) {
+    const out = [];
+    for (const [key, list] of Object.entries(AVATAR_OPTIONS)) {
+      for (const it of list) if (it.prestige === level) out.push(it.name + ' ' + (SECTION_NAMES[key] || key.toUpperCase()));
+    }
+    if (level === PRESTIGE_MAX) out.push('A GOLDEN NAME');
+    return out;
   },
 
   sectionOpen(key) {

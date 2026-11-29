@@ -162,11 +162,11 @@ const HUD = {
       Font.draw(ctx, Drill.lead ? Lex.q5 : Lex.d5 + game.formatTime(Math.ceil(Math.max(0, Drill.LENGTH - game.time))), 4, ty, '#80ff40', 1, 'left');
       Font.draw(ctx, Lex.q8 + game.allies.length, 4, ty + 8, '#40e0ff', 1, 'left');
     } else if (boss) {
-      Font.draw(ctx, 'DESTROY THE WARDEN', 4, ty, '#ff6040', 1, 'left');
+      Font.draw(ctx, game.mode === 'rush' ? 'DESTROY WARDEN ' + (game.rushStage + 1) + '/3' : 'DESTROY THE WARDEN', 4, ty, '#ff6040', 1, 'left');
     } else {
       const left = Math.max(0, BossFight.nextAt - game.time);
       const urgent = left <= 30 && ((game.time * 4) | 0) % 2;
-      const txt = 'WARDEN IN ' + game.formatTime(Math.ceil(left));
+      const txt = (game.mode === 'rush' ? 'WARDEN ' + (game.rushStage + 1) + '/3 IN ' : 'WARDEN IN ') + game.formatTime(Math.ceil(left));
       Font.draw(ctx, txt, 4, ty, urgent ? '#ff6040' : '#c8d0d8', 1, 'left');
       const cut = BossFight.cut;
       if (cut && game.time - cut.at < 1.2) Font.draw(ctx, '-' + cut.s.toFixed(1) + 'S', 8 + txt.length * 4, ty, '#60ff80', 1, 'left');
@@ -308,7 +308,7 @@ const HUD = {
       const img = p.hurtTimer > 0 || !p.alive ? this.portraits.hurt : this.portraits.normal;
       ctx.drawImage(img, 180, y0 + 3);
     }
-    Font.draw(ctx, game.settings.username, 192, y0 + 25, '#c8d0d8', 1, 'center');
+    Font.draw(ctx, game.settings.username, 192, y0 + 25, (Records.data.totals.prestige || 0) >= PRESTIGE_MAX ? '#ffd040' : '#c8d0d8', 1, 'center'); // gold name at max prestige
 
     // ammo
     label('AMMO', 228);

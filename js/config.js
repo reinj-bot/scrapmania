@@ -84,7 +84,7 @@ const WEAPONS = [
   {
     id: 'tesla', name: 'TESLA CANNON', found: true, vault: true, projectile: 'tesla', infinite: true,
     damage: 70, chain: 5, jump: 3.5, chainFalloff: 0.8, speed: 14, spread: 0.006, range: 9, falloff: 9,
-    fireDelay: 0.45, auto: true, mag: 1, startReserve: 0, maxReserve: 0,
+    fireDelay: 0.45, auto: false, mag: 1, startReserve: 0, maxReserve: 0, // one click per shot (holding the button doesn't keep firing)
     reloadTime: 1, hitScale: 1, kick: 7, shake: 0.18, ammoPickup: 0,
   },
 ];
@@ -251,6 +251,13 @@ const AVATAR_OPTIONS = {
     { name: 'CRIMSON', color: '#c02030', rank: 'SERGEANT' },
     { name: 'OBSIDIAN', color: '#303040', rank: 'COLONEL' },
     { name: Lex.q12, color: '#5ac040', unlock: 'x8' },
+    // prestige rewards (see PRESTIGE_MAX in records.js)
+    { name: 'BRONZE', color: '#b0703a', prestige: 1 },
+    { name: 'SILVER', color: '#c8d0d8', prestige: 3 },
+    { name: 'ROYAL', color: '#6a40c0', prestige: 5 },
+    { name: 'EMERALD', color: '#20a060', prestige: 7 },
+    { name: 'DIAMOND', color: '#a8f0ff', prestige: 9 },
+    { name: 'GOLDEN', color: '#ffd040', prestige: 10, sparkle: true }, // shines on every gun
   ],
   // ---- sections opened by achievements (see COSMETIC_SECTIONS in cosmetics.js) ----
   killFx: [
@@ -277,5 +284,10 @@ const AVATAR_OPTIONS = {
     { name: 'SKULLS', css: 'skulls', unlock: 'untouchable' },
     { name: 'GOLD', css: 'gold', unlock: 'campaign' },
     { name: Lex.a1, css: 'c7', unlock: 'x7' },
+    { name: 'BRONZE STAR', css: 'p2', prestige: 2 },
+    { name: 'SILVER STAR', css: 'p4', prestige: 4 },
+    { name: 'ROYAL', css: 'p6', prestige: 6 },
+    { name: 'DIAMOND', css: 'p8', prestige: 8 },
+    { name: 'GOLDEN CROWN', css: 'p10', prestige: 10 },
   ],
 };

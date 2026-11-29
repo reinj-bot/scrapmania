@@ -6,6 +6,9 @@ const RANKS = [
   [0, 'RECRUIT'], [2000, 'PRIVATE'], [6000, 'CORPORAL'], [15000, 'SERGEANT'], [30000, 'LIEUTENANT'],
   [60000, 'CAPTAIN'], [100000, 'MAJOR'], [160000, 'COLONEL'], [250000, 'GENERAL'], [400000, 'LEGEND'],
 ];
+// Prestige: at LEGEND you can start the ranks over (up to 10 times) for a new reward each time.
+// Every prestige makes the climb longer: rank XP is multiplied by (1 + prestige).
+const PRESTIGE_MAX = 10;
 
 const ACHIEVEMENT_XP = 1000;
 
@@ -48,6 +51,7 @@ const ACHIEVEMENTS = [
   { id: 'lightsOut', name: 'NIGHT SHIFT', text: 'DEFEAT THE WARDEN WITH LIGHTS OUT ON', target: 1, value: t => t.flags.lightsOut ? 1 : 0 },
   { id: 'elite10', name: 'ELITE HUNTER', text: 'DESTROY 10 ELITE ROBOTS', target: 10, value: t => t.byType.elite || 0, reward: 'KILL EFFECT: GOLDEN' },
   { id: 'miniboss', name: 'BIGGER THEY ARE', text: 'DESTROY A MINI-BOSS', target: 1, value: t => t.byType.miniboss || 0, reward: 'CARD: HAZARD' },
+  { id: 'rush', name: 'BOSS RUSHER', text: 'BEAT BOSS RUSH: THE WARDEN ON ALL 3 MAPS, BACK TO BACK', target: 1, value: t => t.flags.rush ? 1 : 0 },
   { id: 'campaign', name: 'LIGHTS OUT, SECTOR 7', text: 'FINISH THE STORY CAMPAIGN', target: 1, value: t => t.flags.campaign ? 1 : 0, reward: 'CARD: GOLD' },
   { id: 'overseer', name: 'WRONG PLACE, WRONG TIME', text: 'MEET THE OVERSEER (1 IN 10000)', target: 1, value: t => t.flags.overseer ? 1 : 0, secret: true },
   { id: 'x8', name: Lex.q9, text: Lex.q10, target: 1, value: t => t.flags.x8 ? 1 : 0, secret: true, unseen: true, reward: Lex.q11 },
@@ -68,6 +72,7 @@ const Records = {
     this.data = {
       best: d.best && typeof d.best === 'object' ? d.best : {},
       fastest: d.fastest && typeof d.fastest === 'object' ? d.fastest : {}, // Mission wins: difficulty -> fastest seconds
+      rush: d.rush && typeof d.rush === 'object' ? d.rush : {},             // Boss Rush wins: difficulty -> fastest seconds
       totals: t,
       unlocked: Array.isArray(d.unlocked) ? d.unlocked : [],
     };
@@ -83,14 +88,16 @@ const Records = {
   },
 
   emptyTotals() {
-    return { games: 0, wins: 0, kills: 0, time: 0, xp: 0, broken: 0, bossKills: 0, byType: {}, bests: {}, flags: {}, bossMaps: {} };
+    return { games: 0, wins: 0, kills: 0, time: 0, xp: 0, broken: 0, bossKills: 0, byType: {}, bests: {}, flags: {}, bossMaps: {}, prestige: 0, prestigeXp: 0 };
   },
 
   save() {
     Store.set(this.KEY, JSON.stringify(this.data));
   },
 
-  key(map, level, mode) { return map + ':' + level + (mode === 'endless' ? ':endless' : mode === 'campaign' ? ':campaign' : mode === 'drill' ? ':drill' : ''); },
+  key(map, level, mode) { return map + ':' + level + (mode === 'endless' ? ':endless' : mode === 'campaign' ? ':campaign' : mode === 'drill' ? ':drill' : mode === 'rush' ? ':rush' : ''); },
+  // Your fastest Boss Rush on each difficulty, highest difficulty first: [[level, seconds], ...].
+  rushTimes() { return Object.entries(this.data.rush).map(([lv, s]) => [Number(lv), s]).sort((a, b) => b[0] - a[0]); },
   best(map, level, mode) { return this.data.best[this.key(map, level, mode)] || null; },
   // The highest difficulty you have won a Mission on (0 = none yet).
   highestWin() {
@@ -125,6 +132,7 @@ const Records = {
       kills: s.kills + run.kills,
       time: s.time + Math.floor(run.time || 0),
       xp: s.xp,
+      prestige: s.prestige || 0, prestigeXp: s.prestigeXp || 0,
       broken: s.broken + run.broken,
       bossKills: s.bossKills + run.bossKills,
       byType: Object.assign({}, s.byType),
@@ -167,7 +175,11 @@ const Records = {
       won: old.won || run.won,
       wave: Math.max(old.wave || 0, run.wave || 0),
     };
-    if (run.won && !['endless', 'campaign', 'drill'].includes(run.mode)) {
+    if (run.won && run.mode === 'rush') {
+      const secs = Math.floor(run.time);
+      if (!this.data.rush[run.level] || secs < this.data.rush[run.level]) this.data.rush[run.level] = secs;
+    }
+    if (run.won && !['endless', 'campaign', 'drill', 'rush'].includes(run.mode)) {
       const f = this.data.fastest, secs = Math.floor(run.time);
       if (!f[run.level] || secs < f[run.level]) f[run.level] = secs;
     }
@@ -177,11 +189,24 @@ const Records = {
   },
 
   // Current rank, the next one, and how far along (0-1) you are.
-  rank(xp = this.data.totals.xp) {
+  // (xp counts from your last prestige; the steps grow with every prestige)
+  rank() {
+    const t = this.data.totals, prestige = Math.min(PRESTIGE_MAX, t.prestige || 0), mult = 1 + prestige;
+    const xp = Math.max(0, t.xp - (t.prestigeXp || 0));
     let i = 0;
-    while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++;
-    const next = RANKS[i + 1];
-    const progress = next ? (xp - RANKS[i][0]) / (next[0] - RANKS[i][0]) : 1;
-    return { name: RANKS[i][1], next: next ? next[1] : null, nextXp: next ? next[0] : null, xp, progress };
+    while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0] * mult) i++;
+    const next = RANKS[i + 1], lo = RANKS[i][0] * mult, hi = next ? next[0] * mult : 0;
+    const progress = next ? (xp - lo) / (hi - lo) : 1;
+    return { name: RANKS[i][1], next: next ? next[1] : null, nextXp: next ? hi : null, xp, progress, prestige };
+  },
+
+  canPrestige() { return !this.rank().next && (this.data.totals.prestige || 0) < PRESTIGE_MAX; },
+
+  // Back to RECRUIT, one prestige level up (everything else is kept).
+  doPrestige() {
+    const t = this.data.totals;
+    t.prestige = (t.prestige || 0) + 1;
+    t.prestigeXp = t.xp;
+    this.save();
   },
 };

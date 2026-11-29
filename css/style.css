@@ -299,3 +299,11 @@ button { transition: background 0.08s, color 0.08s; }
 #username.card-skulls, .calling-card.card-skulls { background: radial-gradient(circle at 50% 50%, #5a2080, #12061e); }
 #username.card-gold, .calling-card.card-gold { background: linear-gradient(90deg, #805010, #ffd040, #805010); color: #201000; text-shadow: none; }
 #username.card-c7, .calling-card.card-c7 { background: linear-gradient(90deg, #04121c, #30c8ff 50%, #04121c); }
+#username.card-p2, .calling-card.card-p2 { background: radial-gradient(circle at 50% 50%, #c07a40, #3a1e0a 70%); }
+#username.card-p4, .calling-card.card-p4 { background: radial-gradient(circle at 50% 50%, #e8eef4, #4a525c 70%); color: #10141a; text-shadow: none; }
+#username.card-p6, .calling-card.card-p6 { background: linear-gradient(90deg, #1a0a3a, #7a40d0 50%, #1a0a3a); }
+#username.card-p8, .calling-card.card-p8 { background: repeating-linear-gradient(45deg, #2a6a8a 0 1cqw, #a8f0ff 1cqw 1.4cqw, #2a6a8a 1.4cqw 2.6cqw); }
+#username.card-p10, .calling-card.card-p10 { background: linear-gradient(180deg, #2a1e04, #0a0800); color: #ffd040; border-color: #ffd040; text-shadow: 0 0 0.6cqw #ffb020; }
+.prestige-line { color: #e0a030; font-size: 0.85em; }
+.prestige-line.max { color: #ffd040; text-shadow: 0 0 0.5cqw #ffb020; }
+#prestige-btn { width: 100%; margin-top: 0.6cqh; font-size: 0.8em; padding: 0.4cqw; background: #4a2a04; color: #ffd040; border-color: #e0a030; }
