@@ -536,7 +536,7 @@ const Menu = {
     };
     let html = '<h2>THE GOAL</h2><p><b>MISSION:</b> SURVIVE ' + this.game.formatTime(CONFIG.BOSS_TIME) +
       ', THEN DESTROY THE WARDEN. EVERY ROBOT YOU DESTROY BRINGS THE WARDEN SOONER (1 SECOND PER 100 HEALTH, A MINI-BOSS 5 SECONDS). <b>ENDLESS:</b> EVERY WARDEN BRINGS A HARDER WAVE. <b>CAMPAIGN:</b> FIVE STORY CHAPTERS. <b>BOSS RUSH:</b> THE WARDEN ON ALL 3 MAPS, BACK TO BACK, AGAINST THE CLOCK.</p>' +
-      '<h2>RANKS AND PRESTIGE</h2><p>EVERY GAME GIVES XP. AT <b>LEGEND</b> A <b>PRESTIGE</b> BUTTON APPEARS UNDER YOUR RANK: YOUR RANK STARTS OVER (EACH TIME IT TAKES MORE XP) AND YOU GET A NEW GUN SKIN OR CARD - 10 TIMES, WITH GOLDEN EVERYTHING AT THE END.</p>';
+      '<h2>RANKS AND PRESTIGE</h2><p>WIN A GAME AND YOUR SCORE BECOMES XP. IF YOU ARE DESTROYED YOU ONLY GET XP FOR ACHIEVEMENTS (ENDLESS ALWAYS COUNTS). AT <b>LEGEND</b> A <b>PRESTIGE</b> BUTTON APPEARS UNDER YOUR RANK: YOUR RANK STARTS OVER (EACH TIME IT TAKES MORE XP) AND YOU GET A NEW GUN SKIN OR CARD - 10 TIMES, WITH GOLDEN EVERYTHING AT THE END.</p>';
     html += '<h2>CONTROLS</h2><p>' + [k('forward'), k('left'), k('back'), k('right')].join(' ') + ' MOVE &middot; MOUSE AIM &middot; LEFT CLICK SHOOT &middot; RIGHT CLICK SCOPE &middot; ' +
       k('reload') + ' RELOAD &middot; ' + k('use') + ' USE &middot; ' + k('grenade') + ' GRENADE &middot; ' + k('dash') + ' DASH (YOU CAN\'T BE HIT DURING IT) &middot; ' + k('gun1') + '-' + k('gun8') + ' OR WHEEL SWITCH GUN &middot; ESC PAUSE. A CONTROLLER WORKS TOO. CHANGE KEYS IN CONTROLS.</p>';
     html += '<h2>WEAPONS</h2><p>YOU START WITH THE SHOTGUN, SNIPER, ASSAULT RIFLE AND SMG. <b>WEAPON CRATES</b> DROP DURING THE GAME WITH THE ROCKET LAUNCHER, PLASMA RIFLE AND FLAMETHROWER, AND THE <b>TESLA CANNON</b> (ONE LIGHTNING BALL PER CLICK, NEVER RUNS OUT) WAITS IN EVERY SECRET VAULT. A NEW GUN GOES INTO THE NEXT HOTBAR SLOT - PRESS ITS NUMBER TO USE IT. GREEN <b>UPGRADE CHIPS</b> FROM ROBOTS POWER UP THE GUN IN YOUR HANDS.</p>';
@@ -706,6 +706,7 @@ const Menu = {
     if (r) {
       if (r.newBest) extra += '<div class="new-best">NEW BEST SCORE!</div>';
       extra += `<div class="xp">+${r.xpGained} XP</div>`;
+      if (r.xpLost > 0) extra += `<div class="xp-lost">YOU WERE DESTROYED: YOUR SCORE (${r.xpLost}) GIVES NO XP</div>`;
       if (r.rankUp) {
         const gifts = Records.data.totals.prestige ? [] : Cosmetics.rankRewards(r.rankUp); // after a prestige you already have them
         extra += `<div class="new-best">RANK UP: ${r.rankUp}!${gifts.length ? ' UNLOCKED ' + gifts.join(', ') : ''}</div>`;

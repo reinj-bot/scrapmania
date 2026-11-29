@@ -162,7 +162,10 @@ const Records = {
     run.unlockedNow.push(...late);
     const rankBefore = this.rank().name;
     const t = this.liveTotals(run);
-    const xpGained = run.score + run.unlockedNow.length * ACHIEVEMENT_XP;
+    // your score only becomes XP if you survive (Endless always ends with you down, so it always counts);
+    // achievements give their XP either way
+    const scoreXp = run.won || run.mode === 'endless' ? run.score : 0;
+    const xpGained = scoreXp + run.unlockedNow.length * ACHIEVEMENT_XP, xpLost = run.score - scoreXp;
     t.xp = this.data.totals.xp + xpGained;
     this.data.totals = t;
 
@@ -185,7 +188,7 @@ const Records = {
     }
     this.save();
     const rankAfter = this.rank().name;
-    return { newBest, unlocked: run.unlockedNow, xpGained, rankUp: rankAfter !== rankBefore ? rankAfter : null };
+    return { newBest, unlocked: run.unlockedNow, xpGained, xpLost, rankUp: rankAfter !== rankBefore ? rankAfter : null };
   },
 
   // Current rank, the next one, and how far along (0-1) you are.
