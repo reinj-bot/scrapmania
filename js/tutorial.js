@@ -22,7 +22,7 @@ const Tutorial = {
       limit: 10,
     },
     { text: () => 'SHOOT RED BARRELS TO BLOW UP ROBOTS NEAR THEM', time: 5 },
-    { text: () => 'WALK OVER MEDKITS (+50 HEALTH) AND AMMO BOXES', time: 5 },
+    { text: () => 'WALK UP TO MEDKITS (+' + PICKUPS.health.amount + ' HEALTH) AND AMMO BOXES TO GRAB THEM', time: 5 },
     {
       text: (pad, g) => g.mode === 'endless'
         ? 'GOAL: SURVIVE. EVERY WARDEN YOU DESTROY BRINGS A HARDER WAVE'
