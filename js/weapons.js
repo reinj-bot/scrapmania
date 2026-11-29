@@ -4,6 +4,8 @@
 
 class WeaponSystem {
   constructor(game) {
+    this.unseen = new Set(); // guns picked up but not picked in the hotbar yet
+    this.newGun = null;      // the latest pickup, for the NEW WEAPON banner
     this.game = game;
     this.ammo = WEAPONS.map(w => ({ mag: w.mag, reserve: w.startReserve }));
     this.owned = WEAPONS.map((w, i) => i < BASE_WEAPONS);      // the rest come from weapon crates
@@ -100,6 +102,7 @@ class WeaponSystem {
   select(i) {
     if (this.shotgunOnly && i !== 0) { this.game.message('SHOTGUN ONLY!', '#ff6040'); return; }
     if (!this.owned[i]) return;
+    this.unseen.delete(i); // picked it: no more NEW mark
     if (i === this.current && !this.switching) return;
     if (this.switching && i === this.switchTo) return;
     this.reloadTimer = 0; // switching cancels a reload
@@ -170,8 +173,10 @@ class WeaponSystem {
       this.slots.push(i); // the first empty hotbar slot
       st.mag = this.magSize(i);
       st.reserve = w.startReserve;
-      if (!this.shotgunOnly) this.select(i);
-      this.game.message('NEW WEAPON: ' + w.name + ' (KEY ' + Controls.name('gun' + this.slots.length) + ')', '#40e0ff');
+      // you keep the gun in your hands: the new one waits in the hotbar, marked NEW (HUD.newWeapon)
+      this.unseen.add(i);
+      this.newGun = { i, at: this.game.time };
+      Sound.play('switch_on', 0.5);
       return true;
     }
     if (w.infinite || st.reserve >= w.maxReserve) return false;

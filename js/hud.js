@@ -173,6 +173,7 @@ const HUD = {
     }
 
     this.combo(ctx, W, VH);
+    this.newWeapon(ctx, game, W, VH);
     this.toast(ctx, game, W);
     this.radio(ctx, game, W, VH);
 
@@ -272,6 +273,63 @@ const HUD = {
     ctx.fillRect(cx, cy, 1, 1);
   },
 
+  drawPortrait(ctx, img, p, x, y) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x - 4, y - 2, 32, 22); ctx.clip(); // stay inside the portrait box
+    const t = performance.now() / 1000;
+    let dx = 0, dy = 0;
+    if (p.alive) {
+      if (p.moveAmount > 0.2) { // walking: a little bounce and sway with every step
+        dy = -Math.round(Math.abs(Math.sin(p.bobPhase)) * 2 * p.moveAmount);
+        dx = Math.round(Math.sin(p.bobPhase * 0.5) * p.moveAmount);
+      } else {
+        dy = Math.sin(t * 2.2) > 0.55 ? 1 : 0; // standing: slow breathing
+      }
+    }
+    if (p.hurtTimer > 0) dx += ((t * 30) | 0) % 2 ? 1 : -1; // flinches when hit
+    if (p.alive && p.dashTime > 0) {
+      // dash: leans the way you dash, with afterimages and speed lines behind
+      const lat = -Math.sin(p.angle) * p.dashX + Math.cos(p.angle) * p.dashY;
+      const fwd = Math.cos(p.angle) * p.dashX + Math.sin(p.angle) * p.dashY;
+      const sx = Math.abs(lat) > 0.35 ? Math.sign(lat) : 0, sy = sx ? 0 : -Math.sign(fwd || 1);
+      const k = Math.min(1, p.dashTime / CONFIG.DASH.time);
+      dx = sx * 4; dy = sy * 3;
+      for (let i = 3; i >= 1; i--) {
+        ctx.globalAlpha = 0.18 * (4 - i) * k;
+        ctx.drawImage(img, x + dx - sx * i * 4, y + dy - sy * i * 3);
+      }
+      ctx.globalAlpha = 0.7 * k;
+      ctx.fillStyle = '#c0f4ff';
+      for (let i = 0; i < 4; i++) {
+        const o = ((t * 60 + i * 7) | 0) % 18;
+        if (sx) ctx.fillRect(sx > 0 ? x - 3 : x + 20, y + 2 + i * 5, 7, 1);
+        else ctx.fillRect(x + 2 + i * 6, sy < 0 ? y + 14 + (o % 5) : y - 1, 1, 5);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.drawImage(img, x + dx, y + dy);
+    ctx.restore();
+  },
+
+  // The NEW WEAPON banner just above the status bar: which gun and which key picks it.
+  newWeapon(ctx, game, W, VH) {
+    const ws = game.weapons, n = ws.newGun;
+    if (!n) return;
+    n.t = game.time - n.at;
+    if (n.t > 4.5 || !ws.unseen.has(n.i)) { ws.newGun = null; return; }
+    const slot = ws.slots.indexOf(n.i) + 1;
+    const txt = 'NEW WEAPON: ' + WEAPONS[n.i].name, sub = 'PRESS ' + Controls.name('gun' + slot) + ' TO USE IT';
+    const slide = Math.round((1 - Cutscene.ease(n.t * 4)) * 20), fade = Math.min(1, (4.5 - n.t) * 2);
+    const w = Math.max(Font.width(txt), Font.width(sub)) + 16, x = Math.round(W / 2 - w / 2), y = VH - 48 + slide;
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(x, y, w, 21);
+    ctx.fillStyle = ((n.t * 5) | 0) % 2 ? '#40e0ff' : '#e0a030'; // blinking frame
+    ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + 20, w, 1); ctx.fillRect(x, y, 1, 21); ctx.fillRect(x + w - 1, y, 1, 21);
+    Font.draw(ctx, txt, W / 2, y + 4, '#40e0ff', 1, 'center', null);
+    Font.draw(ctx, sub, W / 2, y + 12, '#e0a030', 1, 'center', null);
+    ctx.globalAlpha = 1;
+  },
+
   statusBar(ctx, game) {
     const y0 = CONFIG.VIEW_H;
     const p = game.player, ws = game.weapons, def = ws.def, st = ws.state;
@@ -298,15 +356,16 @@ const HUD = {
       const x = 83 + n * 11, y = y0 + 20;
       const active = i === (ws.switching ? ws.switchTo : ws.current);
       const empty = ws.ammo[i].mag === 0 && ws.ammo[i].reserve === 0;
-      ctx.fillStyle = active ? '#e0a030' : '#2a2e34';
+      const fresh = ws.unseen.has(i) && ((game.time * 4) | 0) % 2;
+      ctx.fillStyle = active ? '#e0a030' : fresh ? '#40e0ff' : '#2a2e34';
       ctx.fillRect(x, y, 9, 8);
       Font.draw(ctx, String(n + 1), x + 5, y + 2, active ? '#111' : empty ? '#803030' : '#a0a8b0', 1, 'center', null);
     });
 
-    // portrait + name
+    // portrait + name (it breathes, bounces as you walk and leans into a dash)
     if (this.portraits) {
       const img = p.hurtTimer > 0 || !p.alive ? this.portraits.hurt : this.portraits.normal;
-      ctx.drawImage(img, 180, y0 + 3);
+      this.drawPortrait(ctx, img, p, 180, y0 + 3);
     }
     Font.draw(ctx, game.settings.username, 192, y0 + 25, (Records.data.totals.prestige || 0) >= PRESTIGE_MAX ? '#ffd040' : '#c8d0d8', 1, 'center'); // gold name at max prestige
 
