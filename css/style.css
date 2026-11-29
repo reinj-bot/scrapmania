@@ -65,9 +65,14 @@ html, body {
 #menu > .menu-inner { width: 96%; }
 #menu .columns { gap: 1.2cqw; }
 #menu .panel { padding: 0.8cqw 1cqw; }
-#menu .panel-pilot { flex: 1.45; }
-#menu .panel-play { flex: 1.15; display: flex; flex-direction: column; gap: 0.5cqh; }
-#menu .panel-records { flex: 0.75; font-size: 0.85em; }
+#menu .panel-pilot { flex: 1.05; }
+/* the pilot picture (with the rank next to it) sits on top, the look options below it */
+#menu .pilot { flex-direction: column; align-items: stretch; gap: 0.8cqh; }
+#menu .pilot-left { flex-direction: row; align-items: center; width: auto; gap: 1.2cqw; }
+#menu #avatar-preview { width: 7.5cqw; height: 10cqw; flex: none; }
+#menu #rank-box { flex: 1; }
+#menu .panel-play { flex: 1.3; display: flex; flex-direction: column; gap: 0.5cqh; }
+#menu .panel-records { flex: 0.85; font-size: 0.85em; }
 #menu .panel-play #play-btn { margin-top: 0.4cqh; }
 .rec-group { margin-bottom: 1cqh; }
 .menu-inner.small { width: 40%; }
