@@ -91,13 +91,14 @@ const WEAPONS = [
 // The first 4 guns you always have; the rest are found in weapon crates (and the vaults).
 const BASE_WEAPONS = 4;
 
-// Upgrade chips: each chip upgrades the gun in your hands, in this order, 3 levels each.
+// Upgrade chips: each chip upgrades the gun in your hands, in this order, with no limit (so endless
+// mode stays beatable). Reload speed stacks by multiplying, so it never reaches zero.
 const UPGRADES = [
   { id: 'dmg', name: 'DAMAGE', per: 0.2 },      // +20% damage per level
   { id: 'mag', name: 'MAGAZINE', per: 0.25 },   // +25% bullets per magazine
   { id: 'reload', name: 'RELOAD', per: 0.15 },  // 15% faster reload
 ];
-const UPGRADE_MAX = 3;
+const RELOAD_FLOOR = 0.2; // reload never gets faster than 20% of the normal time
 
 // Base robot stats at difficulty 10. Difficulty multiplies these.
 const ROBOTS = {
@@ -148,7 +149,7 @@ const ROBOTS = {
   // What a Splitter breaks into: small, fast and fragile.
   shard: {
     name: 'SHARD', hp: 18, speed: 3.4, damage: 5, attackRange: 1.0, attackCooldown: 0.8,
-    windup: 0.2, radius: 0.22, height: 0.5, score: 40, knockResist: 0, noSpawn: true,
+    windup: 0.2, radius: 0.22, height: 0.75, score: 40, knockResist: 0, noSpawn: true,
   },
   // Pulls you toward it with its coil from mid range (pullTime s, then a rest). Slower than you walk,
   // and a dash sideways or backward breaks the pull.
@@ -166,7 +167,7 @@ const ROBOTS = {
   // The boss. Arrives after CONFIG.BOSS_TIME; destroy it to win. Gets meaner as it loses health:
   // phase 1 plasma volleys, phase 2 adds ground stomps and calls in Bombers, phase 3 (below 33%) is worn out: slower, softer and rarer attacks.
   boss: {
-    name: 'WARDEN', hp: 1800, speed: 1.1, damage: 9, attackRange: 12, attackCooldown: 2.4,
+    name: 'WARDEN', hp: 1800, speed: 1.1, damage: 9, attackRange: 12, attackCooldown: 1.6,
     windup: 0.7, radius: 0.6, height: 1.9, score: 2500, knockResist: 1, noSpawn: true,
     boss: true, keepDistance: 4, projectileSpeed: 6.5, stompRange: 3.2, stompDamage: 24,
   },

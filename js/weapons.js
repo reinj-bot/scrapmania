@@ -35,7 +35,7 @@ class WeaponSystem {
 
   // Numbers after upgrades.
   magSize(i = this.current) { return Math.round(WEAPONS[i].mag * (1 + UPGRADES[1].per * this.levels[i].mag)); }
-  reloadTime(i = this.current) { return WEAPONS[i].reloadTime * (1 - UPGRADES[2].per * this.levels[i].reload); }
+  reloadTime(i = this.current) { return WEAPONS[i].reloadTime * Math.max(RELOAD_FLOOR, Math.pow(1 - UPGRADES[2].per, this.levels[i].reload)); }
   damageMult(i = this.current) { return 1 + UPGRADES[0].per * this.levels[i].dmg; }
   upgradeCount(i = this.current) { const l = this.levels[i]; return l.dmg + l.mag + l.reload; }
 
@@ -195,15 +195,16 @@ class WeaponSystem {
     Sound.play('throw');
   }
 
-  // Upgrade chip: upgrades the gun in your hands (damage -> magazine -> reload, 3 levels each).
+  // Upgrade chip: upgrades the gun in your hands (damage -> magazine -> reload, round and round, no limit).
   upgrade() {
     const i = this.switching ? this.switchTo : this.current, lv = this.levels[i];
     // a gun that never runs out only gets stronger (magazine and reload mean nothing for it)
-    const next = UPGRADES.filter(u => lv[u.id] < UPGRADE_MAX && (!WEAPONS[i].infinite || u.id === 'dmg'))
+    // a reload already at its fastest is skipped, so every chip still does something
+    const next = UPGRADES.filter(u => (!WEAPONS[i].infinite || u.id === 'dmg') &&
+        !(u.id === 'reload' && Math.pow(1 - u.per, lv.reload) <= RELOAD_FLOOR))
       .sort((a, b) => lv[a.id] - lv[b.id] || UPGRADES.indexOf(a) - UPGRADES.indexOf(b))[0];
-    if (!next) { this.addAmmoPack(); this.addGrenade(); this.game.message(WEAPONS[i].name + ' IS FULLY UPGRADED - AMMO INSTEAD', '#ffd040'); return; }
     lv[next.id]++;
-    this.game.message(WEAPONS[i].name + ': ' + next.name + ' UP (' + lv[next.id] + '/' + UPGRADE_MAX + ')', '#40ffb0');
+    this.game.message(WEAPONS[i].name + ': ' + next.name + ' UP (LEVEL ' + lv[next.id] + ')', '#40ffb0');
   }
 
   addGrenade() {
