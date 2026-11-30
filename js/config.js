@@ -253,7 +253,7 @@ const AVATAR_OPTIONS = {
   gunSkin: [
     { name: 'STANDARD' },
     { name: 'CAMO', color: '#5a7a3a', unlock: 'kills50' },
-    { name: 'GOLD', color: '#e8b830', unlock: 'win15' },
+    { name: 'BRASS', color: '#e8b830', unlock: 'win15' },
     { name: 'NEON', color: '#20e0ff', unlock: 'kills1000' },
     { name: 'CRIMSON', color: '#c02030', rank: 'SERGEANT' },
     { name: 'OBSIDIAN', color: '#303040', rank: 'COLONEL' },
