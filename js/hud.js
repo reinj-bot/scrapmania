@@ -351,6 +351,12 @@ const HUD = {
     Font.draw(ctx, String(Math.ceil(p.hp)), 40, y0 + 12, hpCol, 2, 'center');
     ctx.fillStyle = '#2a0c0c'; ctx.fillRect(7, y0 + 25, 66, 2);
     ctx.fillStyle = hpCol; ctx.fillRect(7, y0 + 25, Math.round(66 * p.hp / CONFIG.PLAYER_MAX_HP), 2);
+    // armor: a blue number and a blue bar under the health bar
+    if (p.armor > 0) {
+      Font.draw(ctx, String(Math.ceil(p.armor)), 73, y0 + 15, '#40a0ff', 1, 'right');
+      ctx.fillStyle = '#0c1a2a'; ctx.fillRect(7, y0 + 28, 66, 2);
+      ctx.fillStyle = '#40a0ff'; ctx.fillRect(7, y0 + 28, Math.round(66 * p.armor / CONFIG.ARMOR_MAX), 2);
+    }
 
     // weapon + slots
     label('WEAPON', 83);

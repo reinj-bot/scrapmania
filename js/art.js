@@ -1140,6 +1140,15 @@ const Art = {
       r(6, 3, 4, 8, '#d02020'); r(3, 5, 10, 4, '#d02020');
     });
 
+    // armor plate: a blue steel chest plate with rivets
+    S.armor = this.makeSprite(16, 12, (ctx, r) => {
+      r(2, 1, 12, 10, '#2a5aa0'); r(1, 2, 14, 7, '#2a5aa0'); r(4, 11, 8, 1, '#1a3a70');
+      r(2, 1, 12, 1, '#80c0ff'); r(1, 2, 1, 6, '#80c0ff'); r(14, 2, 1, 7, '#1a3a70');
+      r(7, 2, 2, 9, '#4080d0'); r(7, 2, 1, 9, '#a0d8ff');       // center ridge
+      r(3, 3, 1, 1, '#d0e8ff'); r(12, 3, 1, 1, '#d0e8ff'); r(4, 8, 1, 1, '#d0e8ff'); r(11, 8, 1, 1, '#d0e8ff');
+      r(0, 1, 2, 2, '#1a3a70'); r(14, 1, 2, 2, '#1a3a70');     // shoulder straps
+    });
+
     S.ammo = this.makeSprite(16, 12, (ctx, r) => {
       r(1, 4, 14, 8, '#4a5a2a'); r(1, 4, 14, 1, '#6a7e40'); r(1, 11, 14, 1, '#2e3a1a');
       for (let i = 0; i < 4; i++) { r(3 + i * 3, 1, 2, 4, '#c8a030'); r(3 + i * 3, 0, 2, 1, '#e8d080'); }

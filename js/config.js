@@ -13,6 +13,7 @@ const CONFIG = {
   PLAYER_SPEED: 4.0,     // tiles per second
   PLAYER_RADIUS: 0.24,
   PLAYER_MAX_HP: 100,
+  ARMOR_MAX: 100,        // armor takes hits before your health (armor plates, see PICKUPS.armor)
   TEX: 32,               // texture size in pixels
   LIGHT_RES: 4,          // light samples per tile (low on purpose: blocky retro lighting)
   MAX_DYNAMIC_LIGHTS: 8,
@@ -201,7 +202,10 @@ const PICKUPS = {
   ammo: { height: 0.35 },
   weapon: { height: 0.45 },  // weapon crate
   chip: { height: 0.22 },    // upgrade chip
+  armor: { amount: 25, height: 0.3 }, // armor plate
 };
+// Chance a robot drops an armor plate (tough ones more often). Elites drop one, mini-bosses and the Warden two.
+const ARMOR_DROP = { normal: 0.05, tough: 0.2 };
 
 // Menu avatar choices. `unlock` = id of a goal in records.js that must be reached first.
 const AVATAR_OPTIONS = {

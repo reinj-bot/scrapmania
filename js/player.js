@@ -7,6 +7,7 @@ class Player {
     this.y = start.y;
     this.angle = start.angle;
     this.hp = CONFIG.PLAYER_MAX_HP;
+    this.armor = 0;        // blue bar: takes the hits before health
     this.alive = true;
     this.bobPhase = 0;
     this.moveAmount = 0;   // 0 standing .. 1 full run, for weapon bob
@@ -78,6 +79,11 @@ class Player {
         game.weapons.upgrade();
         game.run.chips = (game.run.chips || 0) + 1;
         Sound.play('chip');
+      } else if (p.type === 'armor') {
+        if (this.armor >= CONFIG.ARMOR_MAX) continue;
+        this.armor = Math.min(CONFIG.ARMOR_MAX, this.armor + PICKUPS.armor.amount);
+        Sound.play('clink');
+        game.message('+' + PICKUPS.armor.amount + ' ARMOR', '#40a0ff');
       } else if (p.type === 'health') {
         if (this.hp >= CONFIG.PLAYER_MAX_HP) continue;
         this.hp = Math.min(CONFIG.PLAYER_MAX_HP, this.hp + PICKUPS.health.amount);
@@ -101,9 +107,13 @@ class Player {
     if (Cutscene.active) return; // bolts still flying while a cutscene plays can't hurt you
     if (this.dashTime > 0) return; // dodged
     if (Campaign.aux) amount *= Campaign.SHIELD;
-    this.hp -= amount;
     game.run.damageTaken += amount;
     if (game.boss && game.boss.alive) game.run.bossDamage += amount;
+    // armor soaks up the hit first; only what's left reaches your health
+    const soaked = Math.min(this.armor, amount);
+    this.armor -= soaked;
+    amount -= soaked;
+    this.hp -= amount;
     this.hurtTimer = 0.35;
     Sound.play('player_hurt', 0.8, 0, 0.08);
     game.shake(Math.min(0.6, amount / 40));

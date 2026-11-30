@@ -661,6 +661,7 @@ const Game = {
     this.message('+' + pts + ' ' + (robot.elite ? Elites.name(robot) : robot.def.name) + ' DESTROYED', robot.elite ? '#ff9040' : '#ffd040');
     if (robot.elite) {
       this.killsByType.elite = (this.killsByType.elite || 0) + 1;
+      for (let i = 0; i < (robot.elite.mini ? 2 : 1); i++) this.dropNear(robot.x, robot.y, (i - 0.5) * 0.6, -0.5, 'armor', 40);
       if (robot.elite.mini) { this.killsByType.miniboss = (this.killsByType.miniboss || 0) + 1; this.miniBoss = null; }
       Elites.killed(robot, this);
       return; // elites drop their own loot
@@ -668,11 +669,13 @@ const Game = {
     // upgrade chips: tough robots drop them more often, the Warden drops three
     if (robot.def.boss) {
       for (let i = 0; i < 3; i++) this.dropNear(robot.x, robot.y, (i - 1) * 0.6, 0.4, 'chip', 60);
+      for (let i = 0; i < 2; i++) this.dropNear(robot.x, robot.y, (i - 0.5) * 0.6, -0.5, 'armor', 60);
       BossFight.defeated(this, robot);
       return;
     }
     const tough = ['heavy', 'shield', 'carrier'].includes(robot.type);
     if (Math.random() < (tough ? 0.3 : 0.06)) { this.dropPickup(robot, 'chip'); return; }
+    if (Math.random() < (tough ? ARMOR_DROP.tough : ARMOR_DROP.normal)) { this.dropPickup(robot, 'armor'); return; }
     const roll = Math.random();
     if (roll < this.diff.healthDrop) this.dropPickup(robot, 'health');
     else if (roll < this.diff.healthDrop + this.diff.ammoDrop) this.dropPickup(robot, 'ammo');

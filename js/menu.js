@@ -551,7 +551,7 @@ const Menu = {
     }
     html += '</div><h2>PICKUPS AND THE MAP</h2><div class="help-grid">';
     const items = [['health', 'MEDKIT: +' + PICKUPS.health.amount + ' HEALTH.'], ['ammo', 'AMMO FOR EVERY GUN YOU HAVE.'],
-      ['chip', 'UPGRADE CHIP.'], ['barrel', 'RED BARREL: SHOOT IT TO BLOW UP NEARBY ROBOTS.']];
+      ['chip', 'UPGRADE CHIP.'], ['armor', 'ARMOR PLATE: +' + PICKUPS.armor.amount + ' ARMOR (UP TO ' + CONFIG.ARMOR_MAX + '). ARMOR TAKES HITS BEFORE YOUR HEALTH.'], ['barrel', 'RED BARREL: SHOOT IT TO BLOW UP NEARBY ROBOTS.']];
     for (const [s, text] of items) html += img(Art.sprites[s].canvas || Art.sprites[s]) + `<span>${text}</span>`;
     const gadgets = [[Art.sprites.turret[1], 'TURRET: STAND NEXT TO IT AND PRESS ' + k('use') + '. STAY CLOSE FOR ' + GADGETS.turret.hack + ' SECONDS TO HACK IT - THEN IT SHOOTS ROBOTS FOR YOU FOR ' + GADGETS.turret.active + ' SECONDS.'],
       [Art.sprites.healthStation[0], 'HEALTH STATION (' + k('use') + '): +40 HEALTH, THEN IT RECHARGES.'], [Art.sprites.ammoStation[0], 'AMMO STATION (' + k('use') + '): REFILLS AMMO.'],
