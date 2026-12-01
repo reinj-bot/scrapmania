@@ -29,6 +29,7 @@ const CONFIG = {
   PLAYER_LIGHT: { radius: 5.5, intensity: 0.6, color: [1, 0.95, 0.85] },
   BOSS_TIME: 180,        // seconds to survive before the Warden boss arrives (destroy it to win)
   ENDLESS_BOSS_GAP: 150, // endless mode: seconds between one Warden falling and the next arriving
+  ENDLESS_WARDEN_HP: 0.5, // endless mode: the Warden gets +50% of its first health every wave
   BRIGHTNESS: 1.2,       // overall map light (1 = original, 1.2 = 20% brighter)
 };
 CONFIG.VIEW_H = CONFIG.HEIGHT - CONFIG.HUD_H;
@@ -122,7 +123,7 @@ const ROBOTS = {
   },
   // Rushes in, arms itself and explodes. Also explodes when shot down.
   bomber: {
-    name: 'BOMBER', hp: 25, speed: 3.2, damage: 30, attackRange: 1.3, attackCooldown: 1,
+    name: 'BOMBER', hp: 25, speed: 3.2, damage: 15, attackRange: 1.3, attackCooldown: 1,
     windup: 0.55, radius: 0.28, height: 1.0, score: 80, knockResist: 0,
     explodes: true, blastRadius: 2.4,
   },

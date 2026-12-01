@@ -46,6 +46,10 @@ const BossFight = {
   spawn(game) {
     const s = Level.bossSpawn;
     const b = new Robot('boss', s.x, s.y, game.diff, true);
+    // Endless: every wave the Warden gets +50% of its first health (wave 3 = 2x, wave 5 = 3x)
+    // instead of the +18% the other robots get
+    const w = game.mode === 'endless' ? (game.wave || 1) - 1 : 0;
+    if (w > 0) b.maxHp = b.hp = Math.round(b.maxHp / (1 + 0.18 * w) * (1 + CONFIG.ENDLESS_WARDEN_HP * w));
     b.timer = 1.5; // rises slowly out of the floor (see the warden cutscene)
     game.robots.push(b);
     game.boss = b;
