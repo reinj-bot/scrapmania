@@ -108,6 +108,7 @@ class Robot {
       this.updateBoss(dt, game);
       if (this.charge) { WardenMoves.chargeTick(this, dt, game); return; } // running at you, or dizzy
       if (this.sweep) { WardenMoves.sweepTick(this, dt, game); return; }   // turning while it fires
+      if (this.laser) { WardenMoves.laserTick(this, dt, game); return; }   // sweeping its laser
     }
     if (this.def.lead) Drill.leadTick(this, dt, game);
     if (this.def.medic) { if (this.pain <= 0) this.updateMedic(dt, game, dist); return; }
@@ -361,6 +362,12 @@ class Robot {
       game.playAt('boss_roar', this.x, this.y, 1.2);
       game.shake(0.5);
     }
+    if (!this.pylonsDone && frac < 0.5) { this.pylonsDone = true; WardenMoves.spawnPylons(this, game); } // half health: the shield goes up
+    // shielded: blue sparkles around it
+    if (this.pylonsDone && Math.random() < dt * 10 && WardenMoves.shielded(game)) {
+      const a = Math.random() * Math.PI * 2;
+      Effects.burst(this.x + Math.cos(a) * 0.7, this.y + Math.sin(a) * 0.7, 0.3 + Math.random() * 1.6, { count: 1, colors: ['#40c0ff', '#e0ffff'], speed: 0.5, up: 0.5, size: 0.03, life: 0.4, gravity: 0 });
+    }
     if (this.bossPhase >= 2) {
       this.summonTimer -= dt;
       if (this.summonTimer <= 0) { this.summonTimer = this.bossPhase === 3 ? 20 : 12; this.summonBombers(game); }
@@ -384,6 +391,7 @@ class Robot {
     }
     if (this.nextAttack === 'missiles') { WardenMoves.missileRain(this, game); return; }
     if (this.nextAttack === 'charge') { WardenMoves.startCharge(this, game); return; }
+    if (this.nextAttack === 'laser') { WardenMoves.startLaser(this, game); return; }
     WardenMoves.startSweep(this, game);
   }
 
@@ -453,6 +461,13 @@ class Robot {
   hurt(amount, dirX, dirY, game, explosive = false, source = null) {
     if (!this.targetable) return;
     if (this.def.boss && source === 'bomber') return; // its own Bombers don't hurt it
+    if (this.def.boss && WardenMoves.shielded(game)) {
+      // the pylons' shield: nothing gets through
+      game.playAt('shield_ping', this.x, this.y, 0.6, 0.06);
+      Effects.burst(this.x - dirX * 0.6, this.y - dirY * 0.6, 0.9, { count: 4, colors: ['#40c0ff', '#ffffff'], speed: 1.5, up: 1, size: 0.03, life: 0.25 });
+      if (!game.shieldMsgAt || game.time - game.shieldMsgAt > 3) { game.shieldMsgAt = game.time; game.message('SHIELDED! DESTROY THE PYLONS FIRST!', '#40c0ff'); }
+      return;
+    }
     if (source) this.lastHit = source;
     if (this.state === 'spawning') this.state = 'active';
     this.lastExplosive = explosive; // a Splitter destroyed by an explosion doesn't split

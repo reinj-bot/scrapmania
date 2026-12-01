@@ -605,10 +605,24 @@ const Art = {
     magnet: { body: '#5a6470', dark: '#2e343c', light: '#8a96a4', joint: '#14181c', eye: '#ffd040', glow: '#fff4c0', accent: '#ff3030' },
     xq: { body: '#4a7a2a', dark: '#24400f', light: '#8ac050', joint: '#121e08', eye: '#ff3060', glow: '#ffd0e0', accent: '#c0ff40' },
     xe: { body: '#a8c870', dark: '#5a7a30', light: '#e0f0b0', joint: '#2a3a10', eye: '#ff3060', glow: '#ffffff', accent: '#80ff40' },
+    pylon: { body: '#3a4a6a', dark: '#232e44', light: '#6a80a8', joint: '#161c28', eye: '#40c0ff', glow: '#e0ffff', accent: '#ffd020' },
     mini: { body: '#8a9098', dark: '#50565e', light: '#c0c8d0', joint: '#202428', eye: '#ffb020', glow: '#ffffff', accent: '#ff9a30' },
   },
 
   robotDrawers: {
+    // SHIELD PYLON: a steel column on a heavy base with a glowing blue crystal on top
+    pylon(r, f, P) {
+      const pulse = f !== 'walk0';
+      r(6, 29, 20, 3, P.joint); r(8, 27, 16, 2, P.dark); r(8, 27, 16, 1, P.light);
+      r(4, 30, 3, 2, P.accent); r(25, 30, 3, 2, P.accent);                       // hazard feet
+      r(12, 10, 8, 17, P.body); r(12, 10, 1, 17, P.light); r(19, 10, 1, 17, P.dark);
+      r(14, 12, 4, 14, pulse ? P.glow : P.eye);                                   // energy window
+      for (let i = 0; i < 4; i++) r(13, 13 + i * 4, 6, 1, P.joint);               // rings
+      r(9, 6, 14, 4, P.dark); r(10, 5, 12, 1, P.light);                           // emitter dish
+      r(14, 0, 4, 6, P.eye); r(13, 1, 6, 4, P.eye); r(15, 1, 2, 3, P.glow);       // crystal
+      if (pulse) { r(11, 0, 1, 1, P.glow); r(20, 0, 1, 1, P.glow); r(10, 3, 1, 1, P.glow); r(21, 3, 1, 1, P.glow); }
+      r(7, 8, 2, 6, P.joint); r(23, 8, 2, 6, P.joint); r(7, 7, 2, 1, P.eye); r(23, 7, 2, 1, P.eye); // side prongs
+    },
     basic(r, f, P) {
       const leg = (x, up) => { r(x, 22, 4, up ? 6 : 7, P.dark); r(x - 1, up ? 28 : 29, 6, up ? 2 : 3, P.joint); r(x + 1, 23, 1, 3, P.light); };
       leg(11, f === 'walk1'); leg(17, f === 'walk0');
@@ -1097,6 +1111,9 @@ const Art = {
       r(8, 0, 16, 1, col); r(3, 1, 6, 1, col); r(23, 1, 6, 1, col); r(1, 2, 3, 1, col); r(28, 2, 3, 1, col);
       r(3, 3, 6, 1, col); r(23, 3, 6, 1, col); r(8, 4, 16, 1, col); r(14, 2, 4, 1, col);
     }));
+    // Warden laser beam dots (2 flicker frames) and the blue pylon energy stream
+    S.laser = ['#ff2020', '#ff6040'].map(col => this.makeSprite(4, 4, (ctx, r) => { r(0, 1, 4, 2, col); r(1, 0, 2, 4, col); r(1, 1, 2, 2, '#ffe0d0'); }));
+    S.link = this.makeSprite(3, 3, (ctx, r) => { r(0, 1, 3, 1, '#40c0ff'); r(1, 0, 1, 3, '#40c0ff'); r(1, 1, 1, 1, '#e0ffff'); });
     S.missile = this.makeSprite(6, 16, (ctx, r) => {
       r(2, 0, 2, 3, '#ffd040'); r(1, 1, 4, 1, '#ff8020');            // flame on top (it falls nose first)
       r(1, 3, 4, 9, '#8a929c'); r(1, 3, 1, 9, '#c4cad2'); r(0, 3, 6, 2, '#4a4f58'); // body and fins

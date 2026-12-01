@@ -526,7 +526,7 @@ const Game = {
     }
     Effects.addSprites(sprites);
     PlayerShots.addSprites(sprites);
-    WardenMoves.addSprites(sprites);
+    WardenMoves.addSprites(sprites, this);
     if (this.extraSprites) sprites.push(...this.extraSprites);
     Teleporters.addSprites(sprites, time);
     MapEvents.addSprites(sprites);

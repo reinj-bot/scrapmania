@@ -169,9 +169,14 @@ const ROBOTS = {
   // The boss. Arrives after CONFIG.BOSS_TIME; destroy it to win. Gets meaner as it loses health:
   // phase 1 plasma volleys, phase 2 adds ground stomps and calls in Bombers, phase 3 (below 33%) is worn out: slower, softer and rarer attacks.
   boss: {
-    name: 'WARDEN', hp: 1800, speed: 1.1, damage: 9, attackRange: 12, attackCooldown: 1.6,
+    name: 'WARDEN', hp: 1800, speed: 1.1, damage: 9, attackRange: 12, attackCooldown: 1.1,
     windup: 0.7, radius: 0.6, height: 1.9, score: 2500, knockResist: 1, noSpawn: true,
     boss: true, keepDistance: 4, projectileSpeed: 6.5, stompRange: 3.2, stompDamage: 24,
+  },
+  // Raised by the Warden at half health: while any pylon stands, the Warden can't be hurt.
+  pylon: {
+    name: 'SHIELD PYLON', hp: 260, speed: 0, damage: 0, attackRange: 0, attackCooldown: 99,
+    windup: 0.3, radius: 0.35, height: 1.25, score: 300, knockResist: 1, noSpawn: true, pylon: true,
   },
   // Launched by carriers only (never spawns on its own). Hovers at eye height.
   mini: {
