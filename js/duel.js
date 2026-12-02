@@ -239,6 +239,7 @@ const Duel = {
     this.active = false;
     this.rival = null;
     Net.onClose = null;
+    Relay.stop();
     Net.close();
   },
 

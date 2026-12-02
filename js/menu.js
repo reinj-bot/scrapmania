@@ -447,45 +447,110 @@ const Menu = {
   initDuel() {
     const $ = id => document.getElementById(id);
     $('duel-title').appendChild(Font.toCanvas('1V1 DUEL', '#e0a030', '#5a2a08'));
-    const msg = $('duel-msg'), mine = $('duel-mine'), theirs = $('duel-theirs');
+    const msg = $('duel-msg'), mine = $('duel-mine'), theirs = $('duel-theirs'), enter = $('duel-enter');
     const say = (text, color = '#e0a030') => { msg.textContent = text; msg.style.color = color; };
-    const step = (help, showMine, showTheirs) => {
+    const BOXES = ['duel-choose', 'duel-short-box', 'duel-enter-box', 'duel-mine-box', 'duel-theirs-box'];
+    // show only the given boxes (the "long codes" button only while choosing or using short codes)
+    const view = (help, ...show) => {
       $('duel-help').textContent = help;
-      $('duel-choose').classList.toggle('hidden', showMine || showTheirs);
-      $('duel-mine-box').classList.toggle('hidden', !showMine);
-      $('duel-theirs-box').classList.toggle('hidden', !showTheirs);
+      for (const id of BOXES) $(id).classList.toggle('hidden', !show.includes(id));
+      $('duel-long').classList.toggle('hidden', this.duelLong || !(show.includes('duel-choose') || show.includes('duel-enter-box')));
     };
+    const mapName = () => LEVELS[this.game.settings.map].name;
+    const chooseHelp = () => 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. ONE OF YOU HOSTS, THE OTHER JOINS. FIRST TO ' + DUEL.WIN + ' DESTROYS WINS.' +
+      (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
     let busy = false;
+    this.duelLong = false;
     this.duelReset = (text = '') => {
       busy = false;
-      mine.value = ''; theirs.value = '';
-      step('PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET - NO SERVER NEEDED. ONE OF YOU HOSTS, THE OTHER JOINS. FIRST TO ' + DUEL.WIN + ' DESTROYS WINS.', false, false);
+      this.duelLong = false;
+      Relay.stop();
+      mine.value = ''; theirs.value = ''; enter.value = '';
+      $('duel-short-code').textContent = '';
+      view(chooseHelp(), 'duel-choose');
       say(text);
     };
+    const offline = e => e instanceof TypeError || /service/.test(String(e && e.message));
+    const goLong = why => { this.duelLong = true; Relay.stop(); Duel.leave(); view(chooseHelp(), 'duel-choose'); say(why, '#ff6040'); };
     Duel.onLobby = (ev, text) => say(text, ev === 'lost' ? '#ff6040' : '#60ff80');
+
     $('duel-btn').addEventListener('click', () => { Sound.play('click'); this.openDuel(''); });
+    $('duel-long').addEventListener('click', () => { Sound.play('click'); goLong(''); });
+
+    // ----- host -----
     $('duel-host').addEventListener('click', async () => {
       if (busy) return;
       busy = true;
       Sound.play('click');
       Duel.setup('host');
       say('MAKING YOUR CODE...');
+      if (!this.duelLong) {
+        try {
+          const code = await Relay.host();
+          $('duel-short-code').textContent = code;
+          view('YOU ARE THE HOST. MAP: ' + mapName() + ' (PICK IT IN THE MAIN MENU). THE DUEL STARTS AS SOON AS YOUR FRIEND JOINS.', 'duel-short-box');
+          say('WAITING FOR YOUR FRIEND...');
+        } catch (e) {
+          goLong(offline(e) ? 'COULD NOT REACH THE CODE SERVICE - USE LONG CODES INSTEAD.' : 'COULD NOT MAKE A CODE: ' + (e.message || e));
+        }
+        busy = false;
+        return;
+      }
       try {
         mine.value = await Net.host();
         $('duel-mine-label').textContent = '1. SEND THIS CODE TO YOUR FRIEND:';
         $('duel-theirs-label').textContent = '2. PASTE YOUR FRIEND\'S REPLY CODE HERE, THEN PRESS CONNECT:';
-        step('YOU ARE THE HOST. MAP: ' + LEVELS[this.game.settings.map].name + ' (PICK IT IN THE MAIN MENU).', true, true);
+        view('YOU ARE THE HOST. MAP: ' + mapName() + ' (PICK IT IN THE MAIN MENU).', 'duel-mine-box', 'duel-theirs-box');
         say('');
       } catch (e) { say('COULD NOT MAKE A CODE: ' + (e.message || e), '#ff6040'); }
       busy = false;
     });
+    $('duel-short-copy').addEventListener('click', () => {
+      Sound.play('click');
+      const code = $('duel-short-code').textContent;
+      const done = () => say('CODE COPIED - SEND IT TO YOUR FRIEND. WAITING FOR THEM...', '#60ff80');
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, () => say('SELECT THE CODE AND PRESS CTRL+C', '#ff6040'));
+    });
+
+    // ----- join -----
     $('duel-join').addEventListener('click', () => {
       Sound.play('click');
       Duel.setup('guest');
+      if (!this.duelLong) {
+        view('YOU ARE JOINING. THE HOST PICKS THE MAP.', 'duel-enter-box');
+        say('');
+        setTimeout(() => enter.focus(), 50);
+        return;
+      }
       $('duel-theirs-label').textContent = '1. PASTE YOUR FRIEND\'S HOST CODE HERE, THEN PRESS CONNECT:';
-      step('YOU ARE JOINING. THE HOST PICKS THE MAP.', false, true);
+      view('YOU ARE JOINING. THE HOST PICKS THE MAP.', 'duel-theirs-box');
       say('');
     });
+    const joinShort = async () => {
+      if (busy) return;
+      Sound.play('click');
+      if (!enter.value.trim()) { say('TYPE THE CODE FIRST', '#ff6040'); return; }
+      busy = true;
+      say('CONNECTING...');
+      try {
+        await Relay.join(enter.value);
+        const pc = Net.pc;
+        setTimeout(() => { if (Net.pc === pc && !Net.open && this.current === 'duel') say('STILL NOT CONNECTED. ONE OF YOUR NETWORKS MAY BLOCK DIRECT CONNECTIONS.', '#ff6040'); }, 25000);
+      } catch (e) {
+        if (offline(e)) goLong('COULD NOT REACH THE CODE SERVICE - USE LONG CODES INSTEAD.');
+        else say(e.name === 'OperationError' ? 'WRONG CODE - CHECK THE LETTERS' : String(e.message || e), '#ff6040');
+      }
+      busy = false;
+    };
+    $('duel-enter-go').addEventListener('click', joinShort);
+    enter.addEventListener('keydown', e => { if (e.key === 'Enter') joinShort(); e.stopPropagation(); });
+    $('duel-enter-paste').addEventListener('click', async () => {
+      Sound.play('click');
+      try { enter.value = Relay.clean(await navigator.clipboard.readText()).slice(0, 12); say(''); }
+      catch (e) { say('PRESS CTRL+V IN THE BOX TO PASTE', '#ff6040'); enter.focus(); }
+    });
+
+    // ----- long codes (the backup way) -----
     $('duel-copy').addEventListener('click', () => {
       Sound.play('click');
       mine.select();
@@ -512,10 +577,9 @@ const Menu = {
           say('MAKING YOUR REPLY CODE...');
           mine.value = await Net.join(code);
           $('duel-mine-label').textContent = '2. SEND THIS REPLY CODE BACK TO YOUR FRIEND:';
-          step('YOU ARE JOINING. THE DUEL STARTS WHEN YOUR FRIEND PASTES YOUR REPLY CODE.', true, false);
+          view('YOU ARE JOINING. THE DUEL STARTS WHEN YOUR FRIEND PASTES YOUR REPLY CODE.', 'duel-mine-box');
           say('WAITING FOR YOUR FRIEND...');
         }
-        // nothing after 25 seconds: their network is probably blocking direct connections
         const pc = Net.pc;
         setTimeout(() => { if (Net.pc === pc && !Net.open && this.current === 'duel') say('STILL NOT CONNECTED. CHECK THE CODES, OR ONE OF YOUR NETWORKS MAY BLOCK DIRECT CONNECTIONS.', '#ff6040'); }, 25000);
       } catch (e) { say(String(e.message || e), '#ff6040'); }

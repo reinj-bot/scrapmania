@@ -249,6 +249,19 @@
         <button id="duel-host">HOST A DUEL</button>
         <button id="duel-join">JOIN A DUEL</button>
       </div>
+      <div id="duel-short-box" class="hidden">
+        <div class="duel-label">SEND THIS CODE TO YOUR FRIEND:</div>
+        <div id="duel-short-code" class="duel-short"></div>
+        <div class="menu-buttons"><button id="duel-short-copy">COPY CODE</button></div>
+      </div>
+      <div id="duel-enter-box" class="hidden">
+        <div class="duel-label">TYPE YOUR FRIEND'S DUEL CODE:</div>
+        <input id="duel-enter" class="duel-input" maxlength="12" spellcheck="false" autocomplete="off">
+        <div class="menu-buttons">
+          <button id="duel-enter-paste">PASTE</button>
+          <button id="duel-enter-go">JOIN</button>
+        </div>
+      </div>
       <div id="duel-mine-box" class="hidden">
         <div id="duel-mine-label" class="duel-label"></div>
         <textarea id="duel-mine" class="duel-code" spellcheck="false" readonly></textarea>
@@ -263,6 +276,7 @@
         </div>
       </div>
       <div id="duel-msg" class="subtitle"></div>
+      <div class="menu-buttons"><button id="duel-long">USE LONG CODES INSTEAD</button></div>
       <button id="duel-back" class="big">BACK</button>
     </div>
   </div>

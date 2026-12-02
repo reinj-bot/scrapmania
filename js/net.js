@@ -113,3 +113,102 @@ const Net = {
     return { type: obj.t, sdp: obj.s };
   },
 };
+
+// Short 8-letter duel codes. The long connection details (the codes above) are passed through
+// ntfy.sh, a free public message service: the host posts its details there, locked with the short
+// code; the friend types the code, fetches and unlocks them, and posts its reply the same way.
+// The service only ever sees locked data, under a name made from the code. If it can't be reached,
+// the duel screen falls back to swapping the long codes by hand.
+const Relay = {
+  URL: 'https://ntfy.sh/',
+  ALPHABET: '23456789ABCDEFGHJKMNPQRSTUVWXYZ', // no 0/O, 1/I/L: easy to read out loud
+  LENGTH: 8,
+  es: null,
+
+  newCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(this.LENGTH));
+    return Array.from(bytes, b => this.ALPHABET[b % this.ALPHABET.length]).join('');
+  },
+
+  clean(code) { return String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); },
+
+  // the code gives a hidden topic name on the service and the key that locks the data
+  async keys(code) {
+    const enc = new TextEncoder();
+    const topicHash = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('scrapmania-topic:' + code)));
+    const topic = 'scrapmania_' + Array.from(topicHash.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+    const raw = await crypto.subtle.digest('SHA-256', enc.encode('scrapmania-key:' + code));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return { topic, key };
+  },
+
+  async seal(key, text) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text)));
+    const all = new Uint8Array(12 + ct.length);
+    all.set(iv); all.set(ct, 12);
+    let bin = '';
+    for (const b of all) bin += String.fromCharCode(b);
+    return btoa(bin);
+  },
+
+  async unseal(key, b64) {
+    const all = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  },
+
+  async post(topic, obj) {
+    const r = await fetch(this.URL + topic, { method: 'POST', body: JSON.stringify(obj) });
+    if (!r.ok) throw new Error('service ' + r.status);
+    return r.json();
+  },
+
+  // messages already on the topic (the last 15 minutes)
+  async recent(topic) {
+    const r = await fetch(this.URL + topic + '/json?poll=1&since=15m');
+    if (!r.ok) throw new Error('service ' + r.status);
+    const out = [];
+    for (const line of (await r.text()).split('\n')) {
+      try { const ev = JSON.parse(line); if (ev.event === 'message') out.push(JSON.parse(ev.message)); } catch (e) { /* not ours */ }
+    }
+    return out;
+  },
+
+  listen(topic, sinceId, onMsg) {
+    this.stop();
+    const es = this.es = new EventSource(this.URL + topic + '/sse?since=' + encodeURIComponent(sinceId));
+    es.onmessage = e => {
+      let m;
+      try { m = JSON.parse(JSON.parse(e.data).message); } catch (err) { return; }
+      if (m && typeof m.k === 'string') onMsg(m);
+    };
+  },
+
+  stop() { if (this.es) this.es.close(); this.es = null; },
+
+  // Host: make a short code and wait for a friend to use it. Resolves with the code.
+  async host() {
+    const code = this.newCode();
+    const { topic, key } = await this.keys(code);
+    const offer = await Net.host();
+    const posted = await this.post(topic, { k: 'o', d: await this.seal(key, offer) });
+    this.listen(topic, posted.id, async m => {
+      if (m.k !== 'a' || Net.open) return;
+      try { await Net.accept(await this.unseal(key, m.d)); this.stop(); } catch (e) { /* someone else's junk */ }
+    });
+    return code;
+  },
+
+  // Guest: find the host's details with the code and send back the reply.
+  async join(rawCode) {
+    const code = this.clean(rawCode);
+    if (code.length !== this.LENGTH) throw new Error('A DUEL CODE HAS ' + this.LENGTH + ' LETTERS AND NUMBERS');
+    const { topic, key } = await this.keys(code);
+    const offers = (await this.recent(topic)).filter(m => m.k === 'o');
+    if (!offers.length) throw new Error('NO DUEL WITH THAT CODE - CHECK IT, OR ASK FOR A NEW ONE');
+    const offer = await this.unseal(key, offers[offers.length - 1].d);
+    const answer = await Net.join(offer);
+    await this.post(topic, { k: 'a', d: await this.seal(key, answer) });
+  },
+};
