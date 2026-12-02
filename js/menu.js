@@ -15,6 +15,7 @@ const Menu = {
       challenges: $('challenges'), controls: $('controls-screen'), story: $('story'),
       splash: $('splash'), title: $('title-screen'), options: $('options'),
       confirm: $('confirm'), help: $('help'), credits: $('credits'), transfer: $('transfer'),
+      duel: $('duel'),
     };
     const s = game.settings;
 
@@ -29,6 +30,7 @@ const Menu = {
     $('options-title').appendChild(Font.toCanvas('OPTIONS', '#e0a030', '#5a2a08'));
     this.screens.over.querySelector('[data-act=drill]').textContent = Lex.d8;
     this.initTransfer();
+    this.initDuel();
     $('help-title').appendChild(Font.toCanvas('HOW TO PLAY', '#e0a030', '#5a2a08'));
     $('confirm-title').appendChild(Font.toCanvas('QUIT?', '#ff6040', '#400808'));
     $('menu-version').textContent = 'V' + CONFIG.VERSION + ' - REINJ GAMES';
@@ -439,6 +441,92 @@ const Menu = {
     this.$('menu-hint').textContent = '';
     if (name === 'main' && this.linkImport) { this.linkImport(); return; }
     if (name === 'main') { this.showDifficulty(); this.showRank(); this.showControlsLine(); this.showSections(); this.showCard(); }
+  },
+
+  // ---------- 1V1 DUEL (js/net.js + js/duel.js) ----------
+  initDuel() {
+    const $ = id => document.getElementById(id);
+    $('duel-title').appendChild(Font.toCanvas('1V1 DUEL', '#e0a030', '#5a2a08'));
+    const msg = $('duel-msg'), mine = $('duel-mine'), theirs = $('duel-theirs');
+    const say = (text, color = '#e0a030') => { msg.textContent = text; msg.style.color = color; };
+    const step = (help, showMine, showTheirs) => {
+      $('duel-help').textContent = help;
+      $('duel-choose').classList.toggle('hidden', showMine || showTheirs);
+      $('duel-mine-box').classList.toggle('hidden', !showMine);
+      $('duel-theirs-box').classList.toggle('hidden', !showTheirs);
+    };
+    let busy = false;
+    this.duelReset = (text = '') => {
+      busy = false;
+      mine.value = ''; theirs.value = '';
+      step('PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET - NO SERVER NEEDED. ONE OF YOU HOSTS, THE OTHER JOINS. FIRST TO ' + DUEL.WIN + ' DESTROYS WINS.', false, false);
+      say(text);
+    };
+    Duel.onLobby = (ev, text) => say(text, ev === 'lost' ? '#ff6040' : '#60ff80');
+    $('duel-btn').addEventListener('click', () => { Sound.play('click'); this.openDuel(''); });
+    $('duel-host').addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      Sound.play('click');
+      Duel.setup('host');
+      say('MAKING YOUR CODE...');
+      try {
+        mine.value = await Net.host();
+        $('duel-mine-label').textContent = '1. SEND THIS CODE TO YOUR FRIEND:';
+        $('duel-theirs-label').textContent = '2. PASTE YOUR FRIEND\'S REPLY CODE HERE, THEN PRESS CONNECT:';
+        step('YOU ARE THE HOST. MAP: ' + LEVELS[this.game.settings.map].name + ' (PICK IT IN THE MAIN MENU).', true, true);
+        say('');
+      } catch (e) { say('COULD NOT MAKE A CODE: ' + (e.message || e), '#ff6040'); }
+      busy = false;
+    });
+    $('duel-join').addEventListener('click', () => {
+      Sound.play('click');
+      Duel.setup('guest');
+      $('duel-theirs-label').textContent = '1. PASTE YOUR FRIEND\'S HOST CODE HERE, THEN PRESS CONNECT:';
+      step('YOU ARE JOINING. THE HOST PICKS THE MAP.', false, true);
+      say('');
+    });
+    $('duel-copy').addEventListener('click', () => {
+      Sound.play('click');
+      mine.select();
+      const done = () => say('CODE COPIED - NOW PASTE IT TO YOUR FRIEND (DISCORD, CHAT...)', '#60ff80');
+      if (navigator.clipboard) navigator.clipboard.writeText(mine.value).then(done, () => { document.execCommand('copy'); done(); });
+      else { document.execCommand('copy'); done(); }
+    });
+    $('duel-paste').addEventListener('click', async () => {
+      Sound.play('click');
+      try { theirs.value = (await navigator.clipboard.readText()).trim(); say(''); }
+      catch (e) { say('PRESS CTRL+V IN THE BOX TO PASTE', '#ff6040'); theirs.focus(); }
+    });
+    $('duel-go').addEventListener('click', async () => {
+      if (busy) return;
+      Sound.play('click');
+      const code = theirs.value.trim();
+      if (!code) { say('PASTE A CODE FIRST', '#ff6040'); return; }
+      busy = true;
+      try {
+        if (Duel.role === 'host') {
+          say('CONNECTING...');
+          await Net.accept(code);
+        } else {
+          say('MAKING YOUR REPLY CODE...');
+          mine.value = await Net.join(code);
+          $('duel-mine-label').textContent = '2. SEND THIS REPLY CODE BACK TO YOUR FRIEND:';
+          step('YOU ARE JOINING. THE DUEL STARTS WHEN YOUR FRIEND PASTES YOUR REPLY CODE.', true, false);
+          say('WAITING FOR YOUR FRIEND...');
+        }
+        // nothing after 25 seconds: their network is probably blocking direct connections
+        const pc = Net.pc;
+        setTimeout(() => { if (Net.pc === pc && !Net.open && this.current === 'duel') say('STILL NOT CONNECTED. CHECK THE CODES, OR ONE OF YOUR NETWORKS MAY BLOCK DIRECT CONNECTIONS.', '#ff6040'); }, 25000);
+      } catch (e) { say(String(e.message || e), '#ff6040'); }
+      busy = false;
+    });
+    $('duel-back').addEventListener('click', () => { Sound.play('click'); Duel.leave(); this.show('main'); });
+  },
+
+  openDuel(text) {
+    this.duelReset(text);
+    this.show('duel');
   },
 
   // ---------- EXPORT / IMPORT PROGRESS (js/transfer.js) ----------

@@ -137,6 +137,16 @@ input[type=range] { accent-color: #e0a030; cursor: pointer; }
 }
 #transfer-code:focus { border-color: #e0a030; }
 #transfer-msg { min-height: 2.4cqh; color: #e0a030; margin: 0.6cqh 0; }
+/* 1v1 duel screen */
+.duel-code {
+  width: 100%; height: 11cqh; resize: none; box-sizing: border-box;
+  font: inherit; font-size: 0.7em; font-weight: normal; color: #c8f0ff; background: #07090c;
+  border: 0.2cqw solid #4a5868; padding: 0.6cqw; outline: none; word-break: break-all;
+}
+.duel-code:focus { border-color: #e0a030; }
+.duel-label { color: #7a8898; margin: 1cqh 0 0.4cqh; text-align: left; }
+#duel-mine-box, #duel-theirs-box { width: 100%; align-self: stretch; }
+#duel-msg { min-height: 2.4cqh; color: #e0a030; margin: 0.8cqh 0; }
 #progress-buttons { margin: 1.2cqh 0; }
 #difficulty { width: 100%; margin: 0.8cqh 0; }
 

@@ -178,6 +178,11 @@ const ROBOTS = {
     name: 'SHIELD PYLON', hp: 260, speed: 0, damage: 0, attackRange: 0, attackCooldown: 99,
     windup: 0.3, radius: 0.35, height: 1.25, score: 300, knockResist: 1, noSpawn: true, pylon: true,
   },
+  // The other player in a 1v1 duel (js/duel.js). Never spawns; its numbers are only for hitting it.
+  rival: {
+    name: 'RIVAL PILOT', hp: 100, speed: 0, damage: 0, attackRange: 0, attackCooldown: 99,
+    windup: 0.3, radius: 0.3, height: 0.95, score: 0, knockResist: 1, noSpawn: true,
+  },
   // Launched by carriers only (never spawns on its own). Hovers at eye height.
   mini: {
     name: 'MINI-DRONE', hp: 12, speed: 3.6, damage: 4, attackRange: 1.0, attackCooldown: 0.8,

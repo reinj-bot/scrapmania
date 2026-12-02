@@ -131,8 +131,12 @@ const Game = {
     Spawner.reset(this);
     this.addVaults();
     MapEvents.reset();
-    Tutorial.start(this);
-    if (this.chapter) {
+    const duel = this.mode === 'duel';
+    if (!duel) Tutorial.start(this);
+    else Tutorial.on = false;
+    if (duel) {
+      // 1v1: no Warden, no robots, no story - see js/duel.js
+    } else if (this.chapter) {
       Campaign.start(this, this.settings.chapter);
       this.message('CHAPTER ' + (this.settings.chapter + 1) + ': ' + this.chapter.title, '#e0a030');
     } else if (this.mode === 'drill') {
@@ -155,14 +159,15 @@ const Game = {
     this.guide = null;
     Campaign.aux = null;
     this.miniBoss = null;
-    this.miniAt = this.mode === 'campaign' || this.mode === 'drill' || this.mode === 'rush' ? Infinity : CONFIG.BOSS_TIME / 2;
+    this.miniAt = this.mode === 'campaign' || this.mode === 'drill' || this.mode === 'rush' || duel ? Infinity : CONFIG.BOSS_TIME / 2;
     if (this.mode === 'drill') Drill.start(this);
     this.applyVideo(); // color back after a death
     this.state = 'playing';
     Menu.show(null);
     // started with a controller: no click happened, so the browser won't allow capturing the mouse
     if (!Controls.pad.active) this.grabMouse();
-    if (this.settings.intro) Cutscene.play(this, CUTSCENES.intro);
+    if (duel) Duel.setupWorld(this);
+    else if (this.settings.intro) Cutscene.play(this, CUTSCENES.intro);
   },
 
   // Hides the window's title bar and the screen edges. Must run right after a click.
@@ -200,6 +205,7 @@ const Game = {
     if (Cutscene.active) Cutscene.skip(); // Esc during a cutscene: skip it, then pause
     if (this.state !== 'playing') return;  // ...unless skipping it ended the game (won, or the Overseer)
     this.state = 'paused';
+    document.querySelectorAll('#pause [data-act=restart]').forEach(b => b.classList.toggle('hidden', this.mode === 'duel'));
     Input.unlock();
     Sound.stopAmbient();
     Music.setDuck(0.35);
@@ -273,6 +279,7 @@ const Game = {
 
   gameOver() {
     if (this.state !== 'playing') return;
+    if (this.mode === 'duel') { Duel.died(); return; }
     this.state = 'over';
     this.won = false;
     this.deathTimer = 1.8; // let the death moment play (in slow motion) before showing the screen
@@ -358,6 +365,7 @@ const Game = {
   },
 
   toMenu() {
+    if (this.mode === 'duel' && Duel.active) Duel.leave();
     this.state = 'menu';
     Level.setDim(1);
     this.applyVideo();
@@ -405,12 +413,13 @@ const Game = {
   update(dt) {
     this.time += dt;
     if (this.radio && (this.radio.t += dt) > this.radio.dur) this.radio = null;
-    if (this.mode !== 'drill') BossFight.update(dt, this);
+    const duel = this.mode === 'duel';
+    if (this.mode !== 'drill' && !duel) BossFight.update(dt, this);
     if (this.state !== 'playing') return;
     Combo.update(dt);
     Music.intensity = this.robots.filter(r => r.alive && r.alerted).length >= 5 ? 1 : 0;
-    Tutorial.update(dt, this);
-    this.checkAchievements(dt);
+    if (!duel) { Tutorial.update(dt, this); this.checkAchievements(dt); }
+    else Duel.update(dt, this);
     // achievement pop-ups show one at a time
     if (this.toasts.length) {
       this.toasts[0].t += dt;
@@ -422,8 +431,7 @@ const Game = {
     for (const m of this.messages) m.t += dt;
     this.messages = this.messages.filter(m => m.t < 3);
 
-    this.player.update(dt, this);
-    this.weapons.update(dt);
+    if (!duel || this.player.alive) { this.player.update(dt, this); this.weapons.update(dt); }
     Doors.update(dt, this);
     Switches.update(dt, this);
     Gadgets.update(dt, this);
@@ -431,7 +439,7 @@ const Game = {
     if (this.mode === 'mission' || (this.chapter && this.chapter.goal === 'boss')) Campaign.tickAux(dt, this);
     Breakables.update(dt, this);
     Teleporters.update(dt, this);
-    if (this.mode !== 'drill') MapEvents.update(dt, this); // no blackouts or lockdowns in the bonus round
+    if (this.mode !== 'drill' && !duel) MapEvents.update(dt, this); // no blackouts or lockdowns in the bonus round or a duel
     if (this.state !== 'playing') return;
     Barrels.update(dt, this);
     Traps.update(dt, this);
@@ -452,8 +460,7 @@ const Game = {
     Effects.update(dt, this);
     PlayerShots.update(dt, this);
     WardenMoves.update(dt, this);
-    Analysis.update(dt, this);
-    Spawner.update(dt, this);
+    if (!duel) { Analysis.update(dt, this); Spawner.update(dt, this); }
   },
 
   camera(time) {
@@ -503,7 +510,8 @@ const Game = {
     const [lr, lg, lb] = Level.lightAt(this.player.x, this.player.y);
     if (this.player.alive) this.weapons.draw(ctx, Math.max(lr, lg, lb) + (this.weapons.fireAnim > 0 ? 0.5 : 0));
     HUD.draw(ctx, this);
-    if (this.state === 'playing') Analysis.draw(ctx, cam);
+    if (this.mode === 'duel') Duel.draw(ctx, cam, this);
+    else if (this.state === 'playing') Analysis.draw(ctx, cam);
     const k = this.killCam() && this.player.killer, el = this.deathTotal - this.deathTimer;
     if (k && el > 0.7) {
       const name = k.def.boss ? 'THE WARDEN' : k.elite ? Elites.name(k) : k.def.name;

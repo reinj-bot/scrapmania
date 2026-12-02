@@ -77,6 +77,7 @@
           <div class="menu-buttons">
             <button id="challenges-btn">CHALLENGES</button>
             <button id="records-btn">ACHIEVEMENTS</button>
+            <button id="duel-btn">1V1 DUEL</button>
           </div>
           <div class="menu-buttons">
             <button data-act="options">OPTIONS</button>
@@ -239,6 +240,33 @@
     </div>
   </div>
 
+  <!-- 1v1 duel: connect to a friend by swapping two codes (js/net.js, js/duel.js) -->
+  <div id="duel" class="overlay hidden">
+    <div class="menu-inner transfer-inner">
+      <div id="duel-title" class="title"></div>
+      <div id="duel-help" class="subtitle"></div>
+      <div id="duel-choose" class="menu-buttons">
+        <button id="duel-host">HOST A DUEL</button>
+        <button id="duel-join">JOIN A DUEL</button>
+      </div>
+      <div id="duel-mine-box" class="hidden">
+        <div id="duel-mine-label" class="duel-label"></div>
+        <textarea id="duel-mine" class="duel-code" spellcheck="false" readonly></textarea>
+        <div class="menu-buttons"><button id="duel-copy">COPY MY CODE</button></div>
+      </div>
+      <div id="duel-theirs-box" class="hidden">
+        <div id="duel-theirs-label" class="duel-label"></div>
+        <textarea id="duel-theirs" class="duel-code" spellcheck="false"></textarea>
+        <div class="menu-buttons">
+          <button id="duel-paste">PASTE</button>
+          <button id="duel-go">CONNECT</button>
+        </div>
+      </div>
+      <div id="duel-msg" class="subtitle"></div>
+      <button id="duel-back" class="big">BACK</button>
+    </div>
+  </div>
+
   <div id="controls-screen" class="overlay hidden">
     <div class="menu-inner records-inner">
       <div id="controls-title" class="title"></div>
@@ -305,6 +333,8 @@
 <script src="js/tutorial.js"></script>
 <script src="js/cutscene.js"></script>
 <script src="js/hud.js"></script>
+<script src="js/net.js"></script>
+<script src="js/duel.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/screenfit.js"></script>
 <script src="js/game.js"></script>

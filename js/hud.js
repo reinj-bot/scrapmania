@@ -145,7 +145,8 @@ const HUD = {
       my += 8;
     }
     Tutorial.draw(ctx, game, cx, Math.max(my + 4, 44));
-    Font.draw(ctx, 'KILLS ' + game.kills, W - 4, 4, '#c8d0d8', 1, 'right');
+    const duel = game.mode === 'duel'; // a duel draws its own score instead (js/duel.js)
+    if (!duel) Font.draw(ctx, 'KILLS ' + game.kills, W - 4, 4, '#c8d0d8', 1, 'right');
     let ty = 4;
     if (game.mode === 'endless') { Font.draw(ctx, 'WAVE ' + game.wave, 4, ty, '#ff9040', 1, 'left'); ty += 8; }
     if (MapEvents.active) {
@@ -164,7 +165,7 @@ const HUD = {
       Font.draw(ctx, Lex.q8 + game.allies.length, 4, ty + 8, '#40e0ff', 1, 'left');
     } else if (boss) {
       Font.draw(ctx, game.mode === 'rush' ? 'DESTROY WARDEN ' + (game.rushStage + 1) + '/3' : 'DESTROY THE WARDEN', 4, ty, '#ff6040', 1, 'left');
-    } else {
+    } else if (!duel) {
       const left = Math.max(0, BossFight.nextAt - game.time);
       const urgent = left <= 30 && ((game.time * 4) | 0) % 2;
       const txt = (game.mode === 'rush' ? 'WARDEN ' + (game.rushStage + 1) + '/3 IN ' : 'WARDEN IN ') + game.formatTime(Math.ceil(left));
