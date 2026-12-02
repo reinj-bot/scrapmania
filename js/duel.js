@@ -73,7 +73,7 @@ const Duel = {
   rivalRating: 1000,
   rivalSprite: null,
   rivalBack: null,
-  opts: { mode: 'duel', win: 5, guns: 'pistol', armor: 0 }, // what you play when you host (saved)
+  opts: { mode: 'duel', win: 5, guns: 'pistol', armor: 0, bot: 'normal' }, // what you play when you host (saved)
   rules: null,       // the rules of the match being played (the host's)
   me: 0, them: 0,    // destroys
   sendT: 0,
@@ -93,6 +93,7 @@ const Duel = {
       if (s.guns === 'all' || s.guns === 'pistol') this.opts.guns = s.guns;
       if (DUEL_ARMOR.includes(s.armor)) this.opts.armor = s.armor;
       if (['duel', 'mission', 'endless'].includes(s.mode)) this.opts.mode = s.mode;
+      if (BOT_LEVELS[s.bot]) this.opts.bot = s.bot;
     }
   },
   saveOpts() { Store.set(this.STORE, JSON.stringify(this.opts)); },
@@ -134,6 +135,7 @@ const Duel = {
   // ---------- connecting (the DUEL screen in menu.js calls these) ----------
   setup(role) {
     this.role = role;
+    this.bot = false;
     this.active = false;
     this.result = null;
     Net.onOpen = () => {
@@ -146,6 +148,16 @@ const Duel = {
   },
 
   lobby(ev, text) { if (this.onLobby) this.onLobby(ev, text); },
+
+  // PLAY VS BOT: an offline duel against GLITCH (js/duelbot.js), with your duel rules
+  startBot() {
+    this.role = 'host';
+    this.bot = true;
+    this.rivalName = 'GLITCH';
+    const s = BotArt.sprites();
+    this.rivalSprite = s.front; this.rivalBack = s.back;
+    this.begin(Game.settings.map, { win: this.opts.win, guns: this.opts.guns, armor: this.opts.armor });
+  },
 
   // the host starts (or restarts) the match for both games with the host's rules
   hostStart() {
@@ -210,7 +222,7 @@ const Duel = {
     } else if (m.t === 'dead') {
       if (this.result) return;
       this.me++;
-      this.stats().destroys++;
+      if (!this.bot) this.stats().destroys++;
       r.dead = true;
       g.robots = g.robots.filter(x => x !== r);
       Effects.explode(r.x, r.y, 0.9, Art.palettes.basic);
@@ -250,6 +262,7 @@ const Duel = {
   // ---------- the match ----------
   begin(map, rules) {
     this.active = true;
+    this.map = map;
     this.rules = rules;
     this.me = 0; this.them = 0;
     this.result = null;
@@ -272,16 +285,26 @@ const Duel = {
       ws.unseen.clear(); ws.newGun = null;
     }
     game.robots = []; // just the two of you
-    this.rival = new Rival(theirs.x, theirs.y, game);
+    this.rival = this.bot ? new DuelBot(theirs.x, theirs.y, game) : new Rival(theirs.x, theirs.y, game);
     game.robots.push(this.rival);
     this.refill = Level.pickupSpots.map(() => 0);
     this.startedAt = game.time;
-    game.message('1V1 DUEL VS ' + this.rivalName + ' (' + this.rankName(this.rivalRating) + ') - FIRST TO ' + this.rules.win + ' WINS!', '#e0a030');
+    const tag = this.bot ? 'BOT, ' + this.rival.lv.label : this.rankName(this.rivalRating);
+    game.message('1V1 DUEL VS ' + this.rivalName + ' (' + tag + ') - FIRST TO ' + this.rules.win + ' WINS!', '#e0a030');
   },
 
   update(dt, game) {
     const p = game.player;
     this.updatePickups(dt, game);
+    // the bot comes back 3 seconds after you destroy it
+    if (this.bot && this.rival && this.rival.dead && !this.result) {
+      this.botRespawnT -= dt;
+      if (this.botRespawnT <= 0) {
+        const s = this.farSpot(p);
+        this.rival.reset();
+        this.onMessage({ t: 're', x: s.x, y: s.y });
+      }
+    }
     if (this.result) {
       if (Input.pressed.KeyN) { this.toLobby(); return; }
       if (Input.pressed.KeyY && this.result !== 'left' && !this.wantRematch) {
@@ -318,6 +341,7 @@ const Duel = {
 
   // both said yes: the host starts the next match
   tryRematch() {
+    if (this.bot) { if (this.wantRematch && this.result) this.begin(this.map, this.rules); return; }
     if (this.wantRematch && this.theyWantRematch && this.result && this.result !== 'left' && this.role === 'host') this.hostStart();
   },
 
@@ -405,7 +429,7 @@ const Duel = {
     p.alive = false;
     if (this.result) return;
     this.them++;
-    this.stats().deaths++;
+    if (!this.bot) this.stats().deaths++;
     Net.send({ t: 'dead' });
     g.playAt('player_hurt', p.x, p.y, 1);
     g.flashScreen('#ff0000', 0.5);
@@ -414,14 +438,18 @@ const Duel = {
     if (this.them >= this.rules.win) this.finish('lose');
   },
 
-  respawn(game) {
-    const p = game.player, r = this.rival;
-    // the spot farthest from the rival, so nobody gets shot the moment they come back
+  // one of the two spots farthest from someone, so nobody gets shot the moment they come back
+  farSpot(from) {
     const spots = [Level.playerStart, Level.bossSpawn];
     for (const room of Level.layout.rooms) if (!room.name.startsWith('SECRET')) spots.push({ x: room.x + room.w / 2, y: room.y + room.h / 2 });
     const ok = spots.filter(s => !Level.isBlocked(s.x, s.y));
-    ok.sort((a, b) => Math.hypot(b.x - r.x, b.y - r.y) - Math.hypot(a.x - r.x, a.y - r.y));
-    const s = ok[Math.min(ok.length - 1, (Math.random() * 2) | 0)] || Level.playerStart;
+    ok.sort((a, b) => Math.hypot(b.x - from.x, b.y - from.y) - Math.hypot(a.x - from.x, a.y - from.y));
+    return ok[Math.min(ok.length - 1, (Math.random() * 2) | 0)] || Level.playerStart;
+  },
+
+  respawn(game) {
+    const p = game.player;
+    const s = this.farSpot(this.rival);
     p.x = s.x; p.y = s.y;
     p.hp = CONFIG.PLAYER_MAX_HP; p.armor = this.rules.armor;
     p.alive = true; p.killer = null; p.hurtTimer = 0;
@@ -436,7 +464,8 @@ const Duel = {
     Sound.play(result === 'win' ? 'win' : 'gameover');
     Music.play(null);
     let change = 0;
-    if (result !== 'left') change = this.record(result);
+    if (result !== 'left' && !this.bot) change = this.record(result); // bot games don't change your rating
+    if (this.bot) this.theyWantRematch = true;
     this.ratingChange = change;
     g.message(result === 'win' ? 'YOU WIN THE DUEL!' : result === 'lose' ? 'YOU LOST THE DUEL' : this.rivalName + ' LEFT THE DUEL', result === 'win' ? '#60ff80' : '#ff6040');
   },

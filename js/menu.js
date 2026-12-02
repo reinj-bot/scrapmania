@@ -462,7 +462,8 @@ const Menu = {
     const rulesText = () => {
       const o = Duel.opts;
       $('duel-mode').textContent = o.mode === 'mission' ? 'CO-OP MISSION' : o.mode === 'endless' ? 'CO-OP ENDLESS' : '1V1 DUEL';
-      for (const id of ['duel-win', 'duel-guns', 'duel-armor']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
+      $('duel-botlv').textContent = 'BOT: ' + BOT_LEVELS[o.bot].label;
+      for (const id of ['duel-win', 'duel-guns', 'duel-armor', 'duel-botlv']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
       $('duel-win').textContent = 'FIRST TO ' + o.win;
       $('duel-guns').textContent = o.guns === 'all' ? 'ALL GUNS' : 'PISTOL START';
       $('duel-armor').textContent = 'ARMOR ' + o.armor;
@@ -476,6 +477,8 @@ const Menu = {
       rulesText();
       $('duel-help').textContent = chooseHelp();
     });
+    rule('duel-botlv', o => { o.bot = cycle(Object.keys(BOT_LEVELS), o.bot); });
+    $('duel-bot').addEventListener('click', () => { Sound.play('click'); Duel.startBot(); });
     rule('duel-mode', o => { o.mode = cycle(['duel', 'mission', 'endless'], o.mode); });
     rule('duel-win', o => { o.win = cycle(DUEL_WINS, o.win); });
     rule('duel-guns', o => { o.guns = o.guns === 'all' ? 'pistol' : 'all'; });
