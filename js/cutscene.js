@@ -8,6 +8,7 @@ const Cutscene = {
   active: null,
 
   play(game, scene, onDone) {
+    if (game.coop) { if (onDone) onDone(); return; } // online co-op: no cutscenes (the world can't stop for one player)
     this.active = { scene, t: 0, onDone, game, data: {} };
     if (scene.start) scene.start(game, this.active.data);
   },

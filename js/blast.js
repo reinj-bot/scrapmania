@@ -20,6 +20,7 @@ const Blast = {
       r.hurt(20 + o.robotDamage * (1 - d / R), (r.x - x) / (d || 1), (r.y - y) / (d || 1), game, true, o.source);
     }
     if (pd < R && Level.hasLOS(x, y, p.x, p.y)) p.hurt(Math.round(5 + o.playerDamage * (1 - pd / R)), game, o.owner);
+    if (game.coop === 'host') Coop.blastMate(x, y, R, o.playerDamage, game); // your co-op friend too
     Breakables.blast(x, y, R, game);
     CrackedWalls.blast(x, y, R, game);
     for (const b of Barrels.list) {

@@ -15,7 +15,7 @@ const PlayerShots = {
       kind: def.projectile, x, y, vx: Math.cos(angle) * def.speed, vy: Math.sin(angle) * def.speed,
       damage, radius: def.radius || 0, src: def.id, life: def.projectile === 'tesla' ? def.range / def.speed : 3, t: 0, def,
     });
-    if (game.mode === 'duel') Duel.onShot(this.list[this.list.length - 1]); // the other player sees it fly
+    if (game.mode === 'duel' || game.coop) Duel.onShot(this.list[this.list.length - 1]); // the other player sees it fly
   },
 
   // Flamethrower: burns every robot (and barrel) in a short cone in front of you.
@@ -60,7 +60,7 @@ const PlayerShots = {
       kind: 'grenade', x: p.x + Math.cos(angle) * 0.3, y: p.y + Math.sin(angle) * 0.3, z: 0.45,
       vx: Math.cos(angle) * G.speed, vy: Math.sin(angle) * G.speed, vz: G.up, life: G.fuse, t: 0, src: 'grenade',
     });
-    if (game.mode === 'duel') Duel.onShot(this.list[this.list.length - 1]);
+    if (game.mode === 'duel' || game.coop) Duel.onShot(this.list[this.list.length - 1]);
   },
 
   updateGrenade(g, dt, game) {
@@ -104,7 +104,10 @@ const PlayerShots = {
         b.x += b.vx * dt / 4; b.y += b.vy * dt / 4;
         if (b.ghost) { // the rival's shot (duel): stops at walls and at you, hurts nothing here
           const me = game.player;
-          if (Level.blocksShot(Math.floor(b.x), Math.floor(b.y)) || (me.alive && Math.hypot(me.x - b.x, me.y - b.y) < 0.4)) { Duel.ghostHit(b, game); b.life = 0; }
+          // (in a duel it stops at you; in co-op at the robots)
+          const hitMe = game.mode === 'duel' && me.alive && Math.hypot(me.x - b.x, me.y - b.y) < 0.4;
+          const hitBot = game.coop && game.robots.some(r => r.targetable && Math.hypot(r.x - b.x, r.y - b.y) < r.def.radius + 0.1);
+          if (Level.blocksShot(Math.floor(b.x), Math.floor(b.y)) || hitMe || hitBot) { Duel.ghostHit(b, game); b.life = 0; }
           continue;
         }
         const barrel = Barrels.near(b.x, b.y, 0.4);

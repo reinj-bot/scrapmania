@@ -84,6 +84,7 @@ const Game = {
     Sound.init();
     Sound.setVolume(this.settings.volume / 10);
     this.mode = opts.mode || this.settings.mode;
+    this.coop = opts.coop || null; // 'host' / 'guest' in an online co-op game (js/coop.js)
     // locked difficulty: always 10 until a Mission is won on 10 (see Records.difficultyUnlocked)
     this.diffWasLocked = !Records.difficultyUnlocked();
     if (this.diffWasLocked) this.settings.difficulty = 10;
@@ -132,7 +133,7 @@ const Game = {
     this.addVaults();
     MapEvents.reset();
     const duel = this.mode === 'duel';
-    if (!duel) Tutorial.start(this);
+    if (!duel && !this.coop) Tutorial.start(this);
     else Tutorial.on = false;
     if (duel) {
       // 1v1: no Warden, no robots, no story - see js/duel.js
@@ -167,6 +168,7 @@ const Game = {
     // started with a controller: no click happened, so the browser won't allow capturing the mouse
     if (!Controls.pad.active) this.grabMouse();
     if (duel) Duel.setupWorld(this);
+    else if (this.coop) Coop.setupWorld(this);
     else if (this.settings.intro) Cutscene.play(this, CUTSCENES.intro);
   },
 
@@ -205,7 +207,8 @@ const Game = {
     if (Cutscene.active) Cutscene.skip(); // Esc during a cutscene: skip it, then pause
     if (this.state !== 'playing') return;  // ...unless skipping it ended the game (won, or the Overseer)
     this.state = 'paused';
-    document.querySelectorAll('#pause [data-act=restart]').forEach(b => b.classList.toggle('hidden', this.mode === 'duel'));
+    document.querySelectorAll('#pause [data-act=restart]').forEach(b => b.classList.toggle('hidden', this.mode === 'duel' || !!this.coop));
+    if (this.coop) Coop.onPause(true); // the host's world stops for both
     Input.unlock();
     Sound.stopAmbient();
     Music.setDuck(0.35);
@@ -227,6 +230,7 @@ const Game = {
     Music.setDuck(1);
     Menu.show(null);
     this.last = performance.now();
+    if (this.coop) Coop.onPause(false);
   },
 
   onLockChange(locked) {
@@ -239,6 +243,7 @@ const Game = {
     if (this.state !== 'playing') return;
     this.state = 'over';
     this.won = true;
+    if (this.coop === 'host') Coop.onWin();
     this.deathTimer = 1.4;
     if (this.chapter) this.campaignWon();
     else this.message(this.mode === 'drill' ? Lex.d2 : this.mode === 'rush' ? 'BOSS RUSH COMPLETE' : 'MISSION COMPLETE', '#60ff80');
@@ -280,6 +285,7 @@ const Game = {
   gameOver() {
     if (this.state !== 'playing') return;
     if (this.mode === 'duel') { Duel.died(); return; }
+    if (this.coop && !Coop.ending) { Coop.downed(); return; } // co-op: down, not out
     this.state = 'over';
     this.won = false;
     this.deathTimer = 1.8; // let the death moment play (in slow motion) before showing the screen
@@ -366,6 +372,7 @@ const Game = {
 
   toMenu() {
     if (this.mode === 'duel' && Duel.active) Duel.leave();
+    if (this.coop && Coop.active) Duel.leave();
     this.state = 'menu';
     Level.setDim(1);
     this.applyVideo();
@@ -414,12 +421,16 @@ const Game = {
     this.time += dt;
     if (this.radio && (this.radio.t += dt) > this.radio.dur) this.radio = null;
     const duel = this.mode === 'duel';
-    if (this.mode !== 'drill' && !duel) BossFight.update(dt, this);
+    const guest = this.coop === 'guest'; // the friend's co-op game only shows the host's robots
+    if (this.mode !== 'drill' && !duel && !guest) BossFight.update(dt, this);
     if (this.state !== 'playing') return;
     Combo.update(dt);
     Music.intensity = this.robots.filter(r => r.alive && r.alerted).length >= 5 ? 1 : 0;
-    if (!duel) { Tutorial.update(dt, this); this.checkAchievements(dt); }
-    else Duel.update(dt, this);
+    if (!duel) {
+      if (!this.coop) Tutorial.update(dt, this);
+      this.checkAchievements(dt);
+      if (this.coop) { Coop.update(dt, this); if (this.state !== 'playing') return; }
+    } else Duel.update(dt, this);
     // achievement pop-ups show one at a time
     if (this.toasts.length) {
       this.toasts[0].t += dt;
@@ -431,7 +442,11 @@ const Game = {
     for (const m of this.messages) m.t += dt;
     this.messages = this.messages.filter(m => m.t < 3);
 
-    if (!duel || this.player.alive) { this.player.update(dt, this); this.weapons.update(dt); }
+    if ((!duel && !this.coop) || this.player.alive) {
+      Coop.muted++; // (co-op host: your own pickups' sounds and messages aren't sent to your friend)
+      try { this.player.update(dt, this); } finally { Coop.muted--; }
+      this.weapons.update(dt);
+    }
     Doors.update(dt, this);
     Switches.update(dt, this);
     Gadgets.update(dt, this);
@@ -439,19 +454,20 @@ const Game = {
     if (this.mode === 'mission' || (this.chapter && this.chapter.goal === 'boss')) Campaign.tickAux(dt, this);
     Breakables.update(dt, this);
     Teleporters.update(dt, this);
-    if (this.mode !== 'drill' && !duel) MapEvents.update(dt, this); // no blackouts or lockdowns in the bonus round or a duel
+    if (this.mode !== 'drill' && !duel && !guest) MapEvents.update(dt, this); // no blackouts or lockdowns in the bonus round or a duel
     if (this.state !== 'playing') return;
     Barrels.update(dt, this);
     Traps.update(dt, this);
     if (this.state !== 'playing') return;
-    let goal = this.lure || this.player; // an alarm button pulls every robot towards it
+    let goal = this.lure || (this.coop === 'host' ? Coop.flowGoal(this) : this.player); // an alarm button pulls every robot towards it
     Level.updateFlow(goal.x, goal.y);
     if (!this.lure) {
       // shut inside a vault: the robots gather outside its door and wait for you
       const wait = Switches.waitSpot(this);
       if (wait) { goal = wait; Level.updateFlow(wait.x, wait.y); }
     }
-    for (const r of this.robots) { r.update(dt, this); if (r.elite) Elites.tick(r, dt); }
+    if (this.coop === 'host') Coop.updateRobots(dt, this); // they chase whichever of you is closer
+    else for (const r of this.robots) { r.update(dt, this); if (r.elite) Elites.tick(r, dt); }
     if (this.mode === 'drill') { Drill.update(dt, this); if (this.state !== 'playing') return; }
     // halfway to the Warden: a mini-boss
     if (this.time >= this.miniAt && !this.boss) { this.miniAt = Infinity; Elites.spawnMiniBoss(this); }
@@ -460,7 +476,7 @@ const Game = {
     Effects.update(dt, this);
     PlayerShots.update(dt, this);
     WardenMoves.update(dt, this);
-    if (!duel) { Analysis.update(dt, this); Spawner.update(dt, this); }
+    if (!duel && !guest) { Analysis.update(dt, this); Spawner.update(dt, this); }
   },
 
   camera(time) {
@@ -510,6 +526,7 @@ const Game = {
     const [lr, lg, lb] = Level.lightAt(this.player.x, this.player.y);
     if (this.player.alive) this.weapons.draw(ctx, Math.max(lr, lg, lb) + (this.weapons.fireAnim > 0 ? 0.5 : 0));
     HUD.draw(ctx, this);
+    if (this.coop) Coop.draw(ctx, cam, this);
     if (this.mode === 'duel') Duel.draw(ctx, cam, this);
     else if (this.state === 'playing') Analysis.draw(ctx, cam);
     const k = this.killCam() && this.player.killer, el = this.deathTotal - this.deathTimer;
@@ -534,7 +551,8 @@ const Game = {
     }
     Effects.addSprites(sprites);
     PlayerShots.addSprites(sprites);
-    WardenMoves.addSprites(sprites, this);
+    if (this.coop === 'guest') Coop.addSprites(sprites); // the host's plasma bolts and Warden attacks
+    else WardenMoves.addSprites(sprites, this);
     if (this.extraSprites) sprites.push(...this.extraSprites);
     Teleporters.addSprites(sprites, time);
     MapEvents.addSprites(sprites);
@@ -709,6 +727,7 @@ const Game = {
     const v = vol / (1 + d * 0.18);
     const pan = d > 0.1 ? (-dx * Math.sin(this.player.angle) + dy * Math.cos(this.player.angle)) / d * 0.7 : 0;
     Sound.play(name, v, pan, minGap);
+    if (this.coop === 'host' && Coop.active) Coop.relaySound(name, x, y, vol);
   },
 
   // Field of view, brightness and scanlines from the OPTIONS screen.
@@ -729,6 +748,7 @@ const Game = {
 
   message(text, color) {
     this.messages.push({ text, color, t: 0 });
+    if (this.coop === 'host' && Coop.active) Coop.relayMessage(text, color);
     if (this.messages.length > 4) this.messages.shift();
   },
 

@@ -124,7 +124,7 @@ const BossFight = {
     if (mods.includes('dark')) run.flags.lightsOut = true;
     game.message('THE WARDEN IS DOWN!', '#60ff80');
     Cutscene.play(game, CUTSCENES.wardenDown, () => {
-      const rare = Math.random() < CONFIG.OVERSEER_CHANCE || game.settings.username === 'DARKSIDE';
+      const rare = !game.coop && (Math.random() < CONFIG.OVERSEER_CHANCE || game.settings.username === 'DARKSIDE');
       if (rare) { Cutscene.play(game, CUTSCENES.overseer, () => game.overseerKill()); return; }
       if (game.mode === 'endless') { Music.play('fight'); boss.timer = 6; this.nextWave(game); }
       else if (game.mode === 'rush' && game.rushStage < this.RUSH_MAPS.length - 1) this.nextRushStage(game);

@@ -73,7 +73,7 @@ const Duel = {
   rivalRating: 1000,
   rivalSprite: null,
   rivalBack: null,
-  opts: { win: 5, guns: 'pistol', armor: 0 }, // your rules when you host (saved)
+  opts: { mode: 'duel', win: 5, guns: 'pistol', armor: 0 }, // what you play when you host (saved)
   rules: null,       // the rules of the match being played (the host's)
   me: 0, them: 0,    // destroys
   sendT: 0,
@@ -92,6 +92,7 @@ const Duel = {
       if (DUEL_WINS.includes(s.win)) this.opts.win = s.win;
       if (s.guns === 'all' || s.guns === 'pistol') this.opts.guns = s.guns;
       if (DUEL_ARMOR.includes(s.armor)) this.opts.armor = s.armor;
+      if (['duel', 'mission', 'endless'].includes(s.mode)) this.opts.mode = s.mode;
     }
   },
   saveOpts() { Store.set(this.STORE, JSON.stringify(this.opts)); },
@@ -149,6 +150,11 @@ const Duel = {
   // the host starts (or restarts) the match for both games with the host's rules
   hostStart() {
     const map = Game.settings.map;
+    if (this.opts.mode !== 'duel') { // co-op (js/coop.js)
+      Net.send({ t: 'start', map, coop: this.opts.mode, diff: Game.settings.difficulty });
+      Coop.begin('host', this.opts.mode, map, Game.settings.difficulty);
+      return;
+    }
     const rules = { win: this.opts.win, guns: this.opts.guns, armor: this.opts.armor };
     Net.send(Object.assign({ t: 'start', map }, rules));
     this.begin(map, rules);
@@ -165,6 +171,7 @@ const Duel = {
     }
     if (m.t === 'start' && this.role === 'guest' && (!this.active || this.result)) {
       if (!LEVELS[m.map]) return;
+      if (m.coop) { Coop.begin('guest', m.coop, m.map, Difficulty.clamp(m.diff)); return; }
       this.begin(m.map, {
         win: DUEL_WINS.includes(m.win) ? m.win : 5,
         guns: m.guns === 'all' ? 'all' : 'pistol',
@@ -172,6 +179,7 @@ const Duel = {
       });
       return;
     }
+    if (Coop.active) { Coop.onMessage(m); return; }
     if (!this.active || !this.rival) return;
     const r = this.rival;
     if (m.t === 's') {
@@ -284,15 +292,7 @@ const Duel = {
       }
       return;
     }
-    this.chatT -= dt;
-    if (this.chatT <= 0) {
-      const i = DUEL_CHAT.findIndex(c => Input.pressed[c.key]);
-      if (i >= 0) {
-        this.chatT = DUEL.CHAT_WAIT;
-        Net.send({ t: 'c', i });
-        game.message('YOU: ' + DUEL_CHAT[i].text, '#a0b0c0');
-      }
-    }
+    this.chat(dt, game);
     if (!p.alive) {
       this.respawnT -= dt;
       if (this.respawnT <= 0) this.respawn(game);
@@ -303,6 +303,17 @@ const Duel = {
       this.sendT = DUEL.SEND_EVERY;
       Net.send({ t: 's', x: +p.x.toFixed(2), y: +p.y.toFixed(2), a: +p.angle.toFixed(2), m: p.moveAmount > 0.2 ? 1 : 0 });
     }
+  },
+
+  // quick chat keys (duels and co-op)
+  chat(dt, game) {
+    this.chatT -= dt;
+    if (this.chatT > 0) return;
+    const i = DUEL_CHAT.findIndex(c => Input.pressed[c.key]);
+    if (i < 0) return;
+    this.chatT = DUEL.CHAT_WAIT;
+    Net.send({ t: 'c', i });
+    game.message('YOU: ' + DUEL_CHAT[i].text, '#a0b0c0');
   },
 
   // both said yes: the host starts the next match
@@ -346,6 +357,7 @@ const Duel = {
   // a copy shot reached something (a wall, you, or the end of its flight)
   ghostHit(b, game) {
     const x = b.x - b.vx * 0.02, y = b.y - b.vy * 0.02;
+    if ((b.kind === 'rocket' || b.kind === 'grenade') && game.coop) return; // in co-op the host's game sends its explosions
     if (b.kind === 'rocket' || b.kind === 'grenade') {
       Effects.explode(x, y, b.kind === 'grenade' ? 1.3 : 1.2, Art.palettes.barrel);
       Effects.burst(x, y, 0.4, { count: 20, colors: ['#ffe070', '#ff8020', '#ff4010'], speed: 5, up: 3, size: 0.06, life: 0.6 });
@@ -431,6 +443,7 @@ const Duel = {
 
   // the connection dropped
   lost() {
+    if (Coop.active) { Coop.lost(); return; }
     if (this.active && !this.result) { this.finish('left'); return; }
     if (this.active && this.result) { this.result = 'left'; this.wantRematch = false; Game.message(this.rivalName + ' LEFT', '#ff6040'); return; }
     this.lobby('lost', 'THE CONNECTION WAS LOST. TRY AGAIN.');
@@ -452,6 +465,7 @@ const Duel = {
     this.active = false;
     this.rival = null;
     Net.onClose = null;
+    Coop.leave();
     Relay.stop();
     Net.close();
   },

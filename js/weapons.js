@@ -142,7 +142,7 @@ class WeaponSystem {
     Sound.play(def.id, def.flame ? 0.5 : 0.9, 0, def.flame ? 0.12 : 0);
     game.shake(def.shake);
     game.alertRobots(p.x, p.y, def.id === 'sniper' ? 18 : 12);
-    if (game.mode === 'duel') Duel.onFire(def.id); // the other player hears it
+    if (game.mode === 'duel' || game.coop) Duel.onFire(def.id); // the other player hears it
     if (!def.flame) Effects.addLight(p.x + Math.cos(p.angle) * 0.6, p.y + Math.sin(p.angle) * 0.6, def.projectile === 'plasma' ? [0.3, 0.8, 1] : [1, 0.8, 0.45], 4, 1.2, 0.07);
 
     const spread = this.currentSpread();

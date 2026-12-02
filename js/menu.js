@@ -446,7 +446,7 @@ const Menu = {
   // ---------- 1V1 DUEL (js/net.js + js/duel.js) ----------
   initDuel() {
     const $ = id => document.getElementById(id);
-    $('duel-title').appendChild(Font.toCanvas('1V1 DUEL', '#e0a030', '#5a2a08'));
+    $('duel-title').appendChild(Font.toCanvas('PLAY ONLINE', '#e0a030', '#5a2a08'));
     const msg = $('duel-msg'), mine = $('duel-mine'), theirs = $('duel-theirs'), enter = $('duel-enter');
     const say = (text, color = '#e0a030') => { msg.textContent = text; msg.style.color = color; };
     const BOXES = ['duel-choose', 'duel-rules-box', 'duel-short-box', 'duel-enter-box', 'duel-mine-box', 'duel-theirs-box'];
@@ -461,6 +461,8 @@ const Menu = {
     Duel.loadOpts();
     const rulesText = () => {
       const o = Duel.opts;
+      $('duel-mode').textContent = o.mode === 'mission' ? 'CO-OP MISSION' : o.mode === 'endless' ? 'CO-OP ENDLESS' : '1V1 DUEL';
+      for (const id of ['duel-win', 'duel-guns', 'duel-armor']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
       $('duel-win').textContent = 'FIRST TO ' + o.win;
       $('duel-guns').textContent = o.guns === 'all' ? 'ALL GUNS' : 'PISTOL START';
       $('duel-armor').textContent = 'ARMOR ' + o.armor;
@@ -474,11 +476,14 @@ const Menu = {
       rulesText();
       $('duel-help').textContent = chooseHelp();
     });
+    rule('duel-mode', o => { o.mode = cycle(['duel', 'mission', 'endless'], o.mode); });
     rule('duel-win', o => { o.win = cycle(DUEL_WINS, o.win); });
     rule('duel-guns', o => { o.guns = o.guns === 'all' ? 'pistol' : 'all'; });
     rule('duel-armor', o => { o.armor = cycle(DUEL_ARMOR, o.armor); });
-    const chooseHelp = () => 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. ONE OF YOU HOSTS, THE OTHER JOINS. FIRST TO ' + Duel.opts.win + ' DESTROYS WINS (THE HOST PICKS THE RULES).' +
-      (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
+    const chooseHelp = () => (Duel.opts.mode === 'duel'
+      ? 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. FIRST TO ' + Duel.opts.win + ' DESTROYS WINS.'
+      : 'TEAM UP WITH A FRIEND AGAINST THE ROBOTS (' + (Duel.opts.mode === 'endless' ? 'ENDLESS' : 'MISSION') + ', ON THE HOST\'S MAP AND DIFFICULTY). IF ONE OF YOU GOES DOWN, THE OTHER CAN BRING THEM BACK.') +
+      ' ONE OF YOU HOSTS, THE OTHER JOINS. THE HOST PICKS WHAT YOU PLAY.' + (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
     let busy = false;
     this.duelLong = false;
     this.duelReset = (text = '') => {
@@ -875,6 +880,7 @@ const Menu = {
     this.screens.over.querySelector('[data-act=drill]').classList.toggle('hidden', !(game.altEnd && game.won));
     this.screens.over.querySelector('[data-act=restart]').textContent = camp ? (game.won && !last ? 'PLAY AGAIN' : 'RETRY CHAPTER') : 'RESTART';
     this.screens.over.querySelector('[data-act=restart]').classList.toggle('big', !(camp && game.won && !last) && !game.altEnd);
+    this.screens.over.querySelector('[data-act=restart]').classList.toggle('hidden', !!game.coop); // online co-op: start a new one from PLAY ONLINE
     this.$('stat-diff').textContent = game.diff.level + ' - ' + game.diff.label;
     const r = game.runResult;
     let extra = '';

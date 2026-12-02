@@ -99,6 +99,7 @@ class Player {
       }
       p.taken = true;
       if (game.mode === 'duel') Duel.onTake(p); // gone for the other player too
+      else if (game.coop) Coop.onTake(p);
       game.flashScreen('#ffffff', 0.12);
     }
   }

@@ -53,6 +53,7 @@ const Effects = {
   // Robot destroyed: fireball, flying scrap in the robot's colors, sparks, a flash of light.
   explode(x, y, scale, palette) {
     this.explosions.push({ x, y, t: 0, dur: 0.55, scale });
+    if (Game.coop === 'host' && Coop.active) Coop.relayBoom(x, y, scale, palette);
     this.burst(x, y, 0.5 * scale, { count: 14, colors: [palette.body, palette.dark, palette.light, palette.joint], speed: 3.2, up: 4, size: 0.07 * scale, life: 1.2, bright: false });
     this.burst(x, y, 0.5 * scale, { count: 16, colors: ['#ffe070', '#ffffff', '#ff8020'], speed: 4, up: 3, size: 0.035, life: 0.5 });
     this.burst(x, y, 0.4, { count: 8, colors: ['#3a3330', '#4a4440'], speed: 0.7, up: 1.2, size: 0.12, life: 1.2, gravity: -0.4, bright: false });
@@ -138,6 +139,9 @@ const Effects = {
         } else if (pl.alive && Math.hypot(b.x - pl.x, b.y - pl.y) < 0.35) {
           b.life = 0;
           pl.hurt(b.damage, game, b.owner);
+          this.burst(b.x, b.y, 0.5, { count: 8, colors: ['#ff50d0', '#ffffff'], speed: 2, up: 1.5, size: 0.03, life: 0.3 });
+        } else if (game.coop === 'host' && Coop.boltHitsMate(b, game)) {
+          b.life = 0;
           this.burst(b.x, b.y, 0.5, { count: 8, colors: ['#ff50d0', '#ffffff'], speed: 2, up: 1.5, size: 0.03, life: 0.3 });
         }
       }
