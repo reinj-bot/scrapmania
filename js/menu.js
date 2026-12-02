@@ -468,7 +468,7 @@ const Menu = {
       $('duel-win').textContent = 'FIRST TO ' + o.win;
       $('duel-guns').textContent = o.guns === 'all' ? 'ALL GUNS' : 'PISTOL START';
       $('duel-armor').textContent = 'ARMOR ' + o.armor;
-      $('duel-stats').textContent = Duel.statsText();
+      $('duel-stats').textContent = Duel.statsText() + '   ' + BotBrain.statsText();
     };
     const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
     const rule = (id, change) => $(id).addEventListener('click', () => {

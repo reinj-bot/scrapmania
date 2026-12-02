@@ -73,7 +73,7 @@ const Duel = {
   rivalRating: 1000,
   rivalSprite: null,
   rivalBack: null,
-  opts: { mode: 'duel', win: 5, guns: 'pistol', armor: 0, bot: 'normal' }, // what you play when you host (saved)
+  opts: { mode: 'duel', win: 5, guns: 'pistol', armor: 0, bot: 'learn' }, // what you play when you host (saved)
   rules: null,       // the rules of the match being played (the host's)
   me: 0, them: 0,    // destroys
   sendT: 0,
@@ -289,13 +289,14 @@ const Duel = {
     game.robots.push(this.rival);
     this.refill = Level.pickupSpots.map(() => 0);
     this.startedAt = game.time;
-    const tag = this.bot ? 'BOT, ' + this.rival.lv.label : this.rankName(this.rivalRating);
+    const tag = this.bot ? 'BOT, ' + (BOT_LEVELS[this.opts.bot] || BOT_LEVELS.learn).label : this.rankName(this.rivalRating);
     game.message('1V1 DUEL VS ' + this.rivalName + ' (' + tag + ') - FIRST TO ' + this.rules.win + ' WINS!', '#e0a030');
   },
 
   update(dt, game) {
     const p = game.player;
     this.updatePickups(dt, game);
+    if (this.bot) Spawner.updateCrates(dt, game); // weapon crates drop now and then (GLITCH wants them too)
     // the bot comes back 3 seconds after you destroy it
     if (this.bot && this.rival && this.rival.dead && !this.result) {
       this.botRespawnT -= dt;
@@ -380,6 +381,7 @@ const Duel = {
 
   // a copy shot reached something (a wall, you, or the end of its flight)
   ghostHit(b, game) {
+    if (b.botReal) { DuelBot.blast(b, game); return; } // GLITCH's rocket or grenade: a real blast
     const x = b.x - b.vx * 0.02, y = b.y - b.vy * 0.02;
     if ((b.kind === 'rocket' || b.kind === 'grenade') && game.coop) return; // in co-op the host's game sends its explosions
     if (b.kind === 'rocket' || b.kind === 'grenade') {
@@ -430,6 +432,7 @@ const Duel = {
     if (this.result) return;
     this.them++;
     if (!this.bot) this.stats().deaths++;
+    else if (this.rival && !this.rival.dead) this.rival.onScore();
     Net.send({ t: 'dead' });
     g.playAt('player_hurt', p.x, p.y, 1);
     g.flashScreen('#ff0000', 0.5);
@@ -465,7 +468,7 @@ const Duel = {
     Music.play(null);
     let change = 0;
     if (result !== 'left' && !this.bot) change = this.record(result); // bot games don't change your rating
-    if (this.bot) this.theyWantRematch = true;
+    if (this.bot) { this.theyWantRematch = true; BotBrain.onEnd(result, this.me, this.them); }
     this.ratingChange = change;
     g.message(result === 'win' ? 'YOU WIN THE DUEL!' : result === 'lose' ? 'YOU LOST THE DUEL' : this.rivalName + ' LEFT THE DUEL', result === 'win' ? '#60ff80' : '#ff6040');
   },
