@@ -462,6 +462,7 @@ const Menu = {
     const rulesText = () => {
       const o = Duel.opts;
       $('duel-mode').textContent = o.mode === 'mission' ? 'CO-OP MISSION' : o.mode === 'endless' ? 'CO-OP ENDLESS' : '1V1 DUEL';
+      $('duel-map').textContent = 'MAP: ' + mapName();
       $('duel-botlv').textContent = 'BOT: ' + BOT_LEVELS[o.bot].label;
       for (const id of ['duel-win', 'duel-guns', 'duel-armor', 'duel-botlv']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
       $('duel-win').textContent = 'FIRST TO ' + o.win;
@@ -476,6 +477,13 @@ const Menu = {
       Duel.saveOpts();
       rulesText();
       $('duel-help').textContent = chooseHelp();
+    });
+    // the map is the same setting as in the main menu
+    rule('duel-map', () => {
+      const ids = Object.keys(LEVELS), s = this.game.settings;
+      s.map = ids[(ids.indexOf(s.map) + 1) % ids.length];
+      this.game.saveSettings();
+      this.game.resetWorld();
     });
     rule('duel-botlv', o => { o.bot = cycle(Object.keys(BOT_LEVELS), o.bot); });
     $('duel-bot').addEventListener('click', () => { Sound.play('click'); Duel.startBot(); });
@@ -517,7 +525,7 @@ const Menu = {
         try {
           const code = await Relay.host();
           $('duel-short-code').textContent = code;
-          view('YOU ARE THE HOST. MAP: ' + mapName() + ' (PICK IT IN THE MAIN MENU). THE DUEL STARTS AS SOON AS YOUR FRIEND JOINS.', 'duel-short-box');
+          view('YOU ARE THE HOST. MAP: ' + mapName() + '. THE GAME STARTS AS SOON AS YOUR FRIEND JOINS.', 'duel-short-box');
           say('WAITING FOR YOUR FRIEND...');
         } catch (e) {
           goLong(offline(e) ? 'COULD NOT REACH THE CODE SERVICE - USE LONG CODES INSTEAD.' : 'COULD NOT MAKE A CODE: ' + (e.message || e));
@@ -529,7 +537,7 @@ const Menu = {
         mine.value = await Net.host();
         $('duel-mine-label').textContent = '1. SEND THIS CODE TO YOUR FRIEND:';
         $('duel-theirs-label').textContent = '2. PASTE YOUR FRIEND\'S REPLY CODE HERE, THEN PRESS CONNECT:';
-        view('YOU ARE THE HOST. MAP: ' + mapName() + ' (PICK IT IN THE MAIN MENU).', 'duel-mine-box', 'duel-theirs-box');
+        view('YOU ARE THE HOST. MAP: ' + mapName() + '.', 'duel-mine-box', 'duel-theirs-box');
         say('');
       } catch (e) { say('COULD NOT MAKE A CODE: ' + (e.message || e), '#ff6040'); }
       busy = false;
