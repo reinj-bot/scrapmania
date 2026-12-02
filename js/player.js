@@ -98,6 +98,7 @@ class Player {
         game.message('AMMO PICKED UP', '#ffd040');
       }
       p.taken = true;
+      if (game.mode === 'duel') Duel.onTake(p); // gone for the other player too
       game.flashScreen('#ffffff', 0.12);
     }
   }

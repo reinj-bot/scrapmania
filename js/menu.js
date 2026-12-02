@@ -449,7 +449,7 @@ const Menu = {
     $('duel-title').appendChild(Font.toCanvas('1V1 DUEL', '#e0a030', '#5a2a08'));
     const msg = $('duel-msg'), mine = $('duel-mine'), theirs = $('duel-theirs'), enter = $('duel-enter');
     const say = (text, color = '#e0a030') => { msg.textContent = text; msg.style.color = color; };
-    const BOXES = ['duel-choose', 'duel-short-box', 'duel-enter-box', 'duel-mine-box', 'duel-theirs-box'];
+    const BOXES = ['duel-choose', 'duel-rules-box', 'duel-short-box', 'duel-enter-box', 'duel-mine-box', 'duel-theirs-box'];
     // show only the given boxes (the "long codes" button only while choosing or using short codes)
     const view = (help, ...show) => {
       $('duel-help').textContent = help;
@@ -457,7 +457,27 @@ const Menu = {
       $('duel-long').classList.toggle('hidden', this.duelLong || !(show.includes('duel-choose') || show.includes('duel-enter-box')));
     };
     const mapName = () => LEVELS[this.game.settings.map].name;
-    const chooseHelp = () => 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. ONE OF YOU HOSTS, THE OTHER JOINS. FIRST TO ' + DUEL.WIN + ' DESTROYS WINS.' +
+    // the host's rules: click a button to change it
+    Duel.loadOpts();
+    const rulesText = () => {
+      const o = Duel.opts;
+      $('duel-win').textContent = 'FIRST TO ' + o.win;
+      $('duel-guns').textContent = o.guns === 'all' ? 'ALL GUNS' : 'PISTOL START';
+      $('duel-armor').textContent = 'ARMOR ' + o.armor;
+      $('duel-stats').textContent = Duel.statsText();
+    };
+    const cycle = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+    const rule = (id, change) => $(id).addEventListener('click', () => {
+      Sound.play('click');
+      change(Duel.opts);
+      Duel.saveOpts();
+      rulesText();
+      $('duel-help').textContent = chooseHelp();
+    });
+    rule('duel-win', o => { o.win = cycle(DUEL_WINS, o.win); });
+    rule('duel-guns', o => { o.guns = o.guns === 'all' ? 'pistol' : 'all'; });
+    rule('duel-armor', o => { o.armor = cycle(DUEL_ARMOR, o.armor); });
+    const chooseHelp = () => 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. ONE OF YOU HOSTS, THE OTHER JOINS. FIRST TO ' + Duel.opts.win + ' DESTROYS WINS (THE HOST PICKS THE RULES).' +
       (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
     let busy = false;
     this.duelLong = false;
@@ -467,11 +487,12 @@ const Menu = {
       Relay.stop();
       mine.value = ''; theirs.value = ''; enter.value = '';
       $('duel-short-code').textContent = '';
-      view(chooseHelp(), 'duel-choose');
+      rulesText();
+      view(chooseHelp(), 'duel-choose', 'duel-rules-box');
       say(text);
     };
     const offline = e => e instanceof TypeError || /service/.test(String(e && e.message));
-    const goLong = why => { this.duelLong = true; Relay.stop(); Duel.leave(); view(chooseHelp(), 'duel-choose'); say(why, '#ff6040'); };
+    const goLong = why => { this.duelLong = true; Relay.stop(); Duel.leave(); view(chooseHelp(), 'duel-choose', 'duel-rules-box'); say(why, '#ff6040'); };
     Duel.onLobby = (ev, text) => say(text, ev === 'lost' ? '#ff6040' : '#60ff80');
 
     $('duel-btn').addEventListener('click', () => { Sound.play('click'); this.openDuel(''); });

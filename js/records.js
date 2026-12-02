@@ -35,6 +35,9 @@ const ACHIEVEMENTS = [
   { id: 'score25k', name: 'HIGH ROLLER', text: 'SCORE 25000 IN ONE GAME', target: 25000, value: t => t.bests.score || 0, reward: 'KILL EFFECT: FIREWORKS' },
   { id: 'secrets', name: 'EXPLORER', text: 'OPEN EVERY SECRET ROOM ON A MAP IN ONE GAME', target: 1, value: t => t.flags.secrets ? 1 : 0, reward: 'SHADOW SUIT' },
   { id: 'win', name: 'WARDEN DOWN', text: 'DEFEAT THE WARDEN', target: 1, value: t => t.bossKills, reward: 'SKULL HELMET + NEW SECTION: CALLING CARDS' },
+  { id: 'duel1', name: 'DUELIST', text: 'WIN A 1V1 DUEL', target: 1, value: t => (t.duel && t.duel.wins) || 0 },
+  { id: 'duel10', name: 'GUNSLINGER', text: 'WIN 10 1V1 DUELS', target: 10, value: t => (t.duel && t.duel.wins) || 0 },
+  { id: 'flawless', name: 'UNTOUCHABLE', text: 'WIN A 1V1 DUEL WITHOUT BEING DESTROYED', target: 1, value: t => (t.duel && t.duel.flawless) || 0 },
   { id: 'win10', name: 'TOUGH NUT', text: 'DEFEAT THE WARDEN ON DIFFICULTY 10+', target: 1, value: t => t.flags.win10 ? 1 : 0, reward: 'GOLD SUIT + CARD: FLAMES' },
   { id: 'win15', name: 'HARD AS NAILS', text: 'DEFEAT THE WARDEN ON DIFFICULTY 15+', target: 1, value: t => t.flags.win15 ? 1 : 0, reward: 'BRASS GUN SKIN' },
   { id: 'win20', name: 'MACHINE BREAKER', text: 'DEFEAT THE WARDEN ON DIFFICULTY 20', target: 1, value: t => t.flags.win20 ? 1 : 0, reward: 'CROWN + ENERGY WINGS' },
@@ -139,6 +142,7 @@ const Records = {
       bests: Object.assign({}, s.bests),
       flags: Object.assign({}, s.flags, run.flags),
       bossMaps: Object.assign({}, s.bossMaps, run.bossMaps),
+      duel: s.duel, // 1v1 duel stats (js/duel.js keeps them up to date)
     };
     for (const [k, n] of Object.entries(run.byType)) t.byType[k] = (t.byType[k] || 0) + n;
     for (const [k, v] of Object.entries(run.bests)) t.bests[k] = Math.max(t.bests[k] || 0, v);

@@ -15,6 +15,7 @@ const PlayerShots = {
       kind: def.projectile, x, y, vx: Math.cos(angle) * def.speed, vy: Math.sin(angle) * def.speed,
       damage, radius: def.radius || 0, src: def.id, life: def.projectile === 'tesla' ? def.range / def.speed : 3, t: 0, def,
     });
+    if (game.mode === 'duel') Duel.onShot(this.list[this.list.length - 1]); // the other player sees it fly
   },
 
   // Flamethrower: burns every robot (and barrel) in a short cone in front of you.
@@ -59,6 +60,7 @@ const PlayerShots = {
       kind: 'grenade', x: p.x + Math.cos(angle) * 0.3, y: p.y + Math.sin(angle) * 0.3, z: 0.45,
       vx: Math.cos(angle) * G.speed, vy: Math.sin(angle) * G.speed, vz: G.up, life: G.fuse, t: 0, src: 'grenade',
     });
+    if (game.mode === 'duel') Duel.onShot(this.list[this.list.length - 1]);
   },
 
   updateGrenade(g, dt, game) {
@@ -81,7 +83,8 @@ const PlayerShots = {
       }
     }
     g.life -= dt; g.t += dt;
-    if (g.life <= 0) {
+    if (g.life <= 0 && g.ghost) Duel.ghostHit(g, game); // the rival's grenade: only a show, their game does the damage
+    else if (g.life <= 0) {
       Blast.at(g.x, g.y, game, { radius: G.radius, robotDamage: G.robotDamage, playerDamage: G.playerDamage, scale: 1.3, palette: Art.palettes.barrel, source: 'grenade' });
     }
   },
@@ -99,6 +102,11 @@ const PlayerShots = {
       }
       for (let s = 0; s < 4 && b.life > 0; s++) {
         b.x += b.vx * dt / 4; b.y += b.vy * dt / 4;
+        if (b.ghost) { // the rival's shot (duel): stops at walls and at you, hurts nothing here
+          const me = game.player;
+          if (Level.blocksShot(Math.floor(b.x), Math.floor(b.y)) || (me.alive && Math.hypot(me.x - b.x, me.y - b.y) < 0.4)) { Duel.ghostHit(b, game); b.life = 0; }
+          continue;
+        }
         const barrel = Barrels.near(b.x, b.y, 0.4);
         const robot = game.robots.find(r => r.targetable && Math.hypot(r.x - b.x, r.y - b.y) < r.def.radius + 0.1);
         const wall = Level.blocksShot(Math.floor(b.x), Math.floor(b.y));
@@ -108,7 +116,7 @@ const PlayerShots = {
         this.hit(b, game, robot, barrel, wall || !!brk);
         b.life = 0;
       }
-      if (b.life <= 0 && b.kind === 'rocket' && !b.done) this.explode(b, game); // ran out of fuel
+      if (b.life <= 0 && b.kind === 'rocket' && !b.done) { b.done = true; if (b.ghost) Duel.ghostHit(b, game); else this.explode(b, game); } // ran out of fuel
     }
     this.list = this.list.filter(b => b.life > 0);
   },

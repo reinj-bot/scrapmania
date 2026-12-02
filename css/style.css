@@ -155,6 +155,9 @@ input[type=range] { accent-color: #e0a030; cursor: pointer; }
 .duel-short { text-align: center; }
 .duel-input { display: block; margin: 0 auto; }
 #duel-short-box .duel-label, #duel-enter-box .duel-label { text-align: center; }
+#duel-rules-box { width: 100%; align-self: stretch; }
+#duel-rules-box .duel-label { text-align: center; }
+#duel-stats { color: #e0a030; }
 #duel-msg { min-height: 2.4cqh; color: #e0a030; margin: 0.8cqh 0; }
 #progress-buttons { margin: 1.2cqh 0; }
 #difficulty { width: 100%; margin: 0.8cqh 0; }
