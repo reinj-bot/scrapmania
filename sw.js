@@ -1,6 +1,6 @@
 'use strict';
 // Removes the old offline copy of Scrapmania (made by tools/web/make-web.js - don't edit).
-// version 4fea2daa62
+// version be5284ce95
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()

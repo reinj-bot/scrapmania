@@ -64,6 +64,7 @@ const Melee = {
     if (r && this.small(r)) {
       this.kind = 'choke';
       this.t = MELEE.CHOKE_TIME;
+      this.armed = !Input.mouseDown; // holding the trigger when you grab doesn't throw; a new press does
       r.held = MELEE.CHOKE_TIME;
       game.playAt('clink', r.x, r.y, 0.6);
     } else {
@@ -81,7 +82,10 @@ const Melee = {
     if (this.kind === 'choke') {
       if (!r || !r.alive) { this.t = Math.min(this.t, 0.1); return; }
       r.held = Math.max(r.held || 0, 0.05);
-      if (Input.mouseClicked || Controls.padPressed(PAD.RT)) { this.throwIt(game, r); return; }
+      // left click throws. The button being down counts too (a click during a split-second freeze
+      // on a kill would be missed otherwise), once it was let go after the grab.
+      if (!Input.mouseDown) this.armed = true;
+      if (Input.mouseClicked || (this.armed && Input.mouseDown) || Controls.padPressed(PAD.RT)) { this.throwIt(game, r); return; }
       this.drag(dt, game, r);
       if (Math.random() < dt * 25) Effects.sparks(r.x, r.y, r.def.height * 0.7, 2);
       if (this.t <= 0) {

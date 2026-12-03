@@ -406,8 +406,9 @@ const Game = {
       requestAnimationFrame(tt => this.loop(tt));
       return;
     }
+    let frozen = false;
     if (this.state === 'playing' && (Controls.padPressed(PAD.START) || Controls.padPressed(PAD.BACK))) this.pause();
-    else if (this.state === 'playing' && this.hitStop > 0) this.hitStop -= dt; // a split-second freeze on kills
+    else if (this.state === 'playing' && this.hitStop > 0) { this.hitStop -= dt; frozen = true; } // a split-second freeze on kills
     else if (this.state === 'playing') this.update(dt);
     else if (this.state !== 'over' || this.deathTimer <= 0) Menu.padNav();
     if (this.state === 'over' && this.deathTimer > 0) {
@@ -422,7 +423,7 @@ const Game = {
     }
     if (this.state === 'menu') this.renderMenuBackground(dt, t / 1000);
     else this.render(t / 1000);
-    Input.endFrame();
+    Input.endFrame(frozen && this.state === 'playing'); // clicks and keys during a freeze aren't lost
     requestAnimationFrame(tt => this.loop(tt));
   },
 

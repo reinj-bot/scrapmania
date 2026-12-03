@@ -75,9 +75,11 @@ const Input = {
     if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   },
 
-  // Call once per frame after the game has read the input.
-  endFrame() {
+  // Call once per frame after the game has read the input. frozen = the game skipped its update this
+  // frame (a split-second freeze on a kill): then clicks and key presses wait for the next frame.
+  endFrame(frozen = false) {
     this.mouseDX = 0;
+    if (frozen) return;
     this.pressed = {};
     this.mouseClicked = false;
     this.wheel = 0;
