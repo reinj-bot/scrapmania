@@ -12,6 +12,11 @@
 // - HOW YOU DODGE: which side you step to when it shoots, how often you dash, and how often you change
 //   direction - it aims where you're going, and right after you dash (while your dash recharges) it
 //   fires its best shot.
+// - HIDDEN HABITS (readMore): whether you shoot your magazine dry or reload early (it counts your bullets
+//   and pushes in when you're about to run out), whether you run for a medkit when you're low (it meets
+//   you there), your favorite spots on each map (it's ready when you show up there), whether you throw a
+//   grenade around a corner (it stops following you there), whether you chase it when it's hurt (it waits
+//   around a corner for you instead), and whether you use the metal arm (it stays out of reach).
 
 const BOT_LEVELS = {
   learn:  { label: 'LEARNS' },          // skill from the saved profile
@@ -43,6 +48,13 @@ const BOT_TAUNTS = {
   readDash: ['YOU DASH EVERY TIME I SHOOT. NOW YOUR DASH IS EMPTY.', 'NICE DASH. NOW WHAT?'],
   readOpen: ['YOU SHOOT THE MOMENT YOU SEE ME. I KNOW.', 'I KNOW WHEN YOU WILL PULL THE TRIGGER.'],
   readReload: ['RELOADING? BAD IDEA.', 'I HEARD THAT RELOAD.'],
+  readAmmo: ['YOU ALWAYS SHOOT UNTIL YOU ARE EMPTY. I COUNTED.', 'THAT WAS YOUR LAST BULLET, WASN\'T IT?'],
+  readEarly: ['YOU RELOAD AFTER EVERY BURST. I KNOW THE PAUSE.'],
+  readMed: ['GOING FOR A MEDKIT? I\'LL MEET YOU THERE.', 'I KNOW WHERE YOU GO WHEN YOU\'RE HURT.'],
+  readSpot: ['THIS IS YOUR FAVORITE SPOT. I CHECKED.', 'YOU ALWAYS COME BACK HERE.'],
+  readNade: ['NOT FALLING FOR THAT GRENADE AGAIN.', 'I KNOW YOU THROW ONE AROUND THE CORNER.'],
+  readChase: ['I KNEW YOU WOULD FOLLOW ME.', 'CHASING A HURT ROBOT? CLASSIC MISTAKE.'],
+  readArm: ['KEEPING MY DISTANCE FROM THAT ARM.', 'NO MORE PUNCHES FOR YOU.'],
   readAim: ['YOUR AIM IS GOOD. I WILL NOT STAND STILL.', 'SHARP SHOOTER DETECTED. TAKING COVER.'],
   won: ['VICTORY.EXE COMPLETE. GG.', 'GG. UPLOADING YOUR MISTAKES TO MY BRAIN.'],
   lost: ['IMPOSSIBLE... RECALIBRATING FOR NEXT TIME.', 'YOU WIN THIS ONE. I AM LEARNING.'],
@@ -73,6 +85,13 @@ const BotBrain = {
       dashOnFire: ok(d.dashOnFire) ? d.dashOnFire : 0.3,  // how often you dash right after it shoots
       rhythm: ok(d.rhythm) ? d.rhythm : 1.0,              // seconds between your side-step direction changes
       reads: ok(d.reads) ? d.reads : 0,                   // how much it has seen (confidence)
+      // hidden habits
+      reloadAt: ok(d.reloadAt) ? d.reloadAt : 0.3,        // how full your magazine is when you reload (0 = you shoot it dry)
+      medRun: ok(d.medRun) ? d.medRun : 0.4,              // how often you go for a medkit when you're low
+      cornerNade: ok(d.cornerNade) ? d.cornerNade : 0.2,  // how often you throw a grenade after it leaves your sight
+      chase: ok(d.chase) ? d.chase : 0.4,                 // how often you chase it when it's hurt and backs off
+      melee: ok(d.melee) ? d.melee : 0.1,                 // how often you punch or choke it up close
+      spots: d.spots && typeof d.spots === 'object' ? d.spots : {}, // per map: the rooms you fight it from
     };
     return this.data;
   },
@@ -113,6 +132,21 @@ const BotBrain = {
     d[key] += (value - d[key]) * rate;
     d.reads = Math.min(200, d.reads + 1);
   },
+  // the room you fight it from most on this map (or null)
+  favoriteSpot() {
+    const s = this.load().spots[Level.mapId];
+    if (!s) return null;
+    let best = null, n = 40; // only once it's clearly your spot
+    for (const [k, v] of Object.entries(s)) if (v > n) { n = v; best = k; }
+    return best;
+  },
+  noteSpot(room, amount) {
+    if (!room) return;
+    const s = this.load().spots, m = Level.mapId;
+    if (!s[m]) s[m] = {};
+    s[m][room] = Math.min(500, (s[m][room] || 0) + amount);
+  },
+
   // 0..1: how sure it is about your habits (it uses them more the more it has seen)
   confidence() { return Math.min(1, this.load().reads / 40); },
   // 0..1: how predictable your dodging is
@@ -133,6 +167,7 @@ const BotBrain = {
     // older habits fade slowly so it keeps up with how you play now
     d.dist = d.dist.map(v => Math.max(0.5, v * 0.85));
     d.reads = Math.min(d.reads, 120); // stays sure, but keeps re-checking
+    for (const m of Object.keys(d.spots)) for (const r of Object.keys(d.spots[m])) d.spots[m][r] *= 0.9;
     for (const k of Object.keys(d.guns)) d.guns[k] *= 0.85;
     this.save();
     Bot.taunt(result === 'win' ? 'lost' : 'won', true);
@@ -223,6 +258,14 @@ class DuelBot extends Rival {
     this.punishT = 0;           // you just dashed: your dash is recharging
     this.preDashAt = -1;        // planned dash just before you start shooting
     this.wasReloading = false;
+    // hidden habits
+    this.lowSince = -1;         // you dropped low on health at this time (did you go for a medkit?)
+    this.hpWas = 100;
+    this.lostSightAt = -1;      // it left your sight (do you throw a grenade?)
+    this.nadesWas = -1;
+    this.retreatAt = -1;        // it backed off hurt (do you chase?)
+    this.ambushT = 0;           // waiting around a corner for you
+    this.closeT = 0; this.punched = false; // up close (do you use the arm?)
     this.thinkT = 0;
     this.reset();
     const learned = BotBrain.learning() && BotBrain.load().matches > 0;
@@ -272,6 +315,7 @@ class DuelBot extends Rival {
     this.dashCd -= dt; this.grenadeCd -= dt; this.fireT -= dt; this.punishT -= dt;
     if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.mag = BOT_MAG; }
     this.read(game, p, sees, dx, dy, dist);
+    this.readMore(game, p, sees, dist, dt);
     this.dodge(game);
     this.grabPickups(game);
 
@@ -294,6 +338,8 @@ class DuelBot extends Rival {
         const nx = dx / dist, ny = dy / dist;
         let want = this.hp < 35 ? 9 : s > 0.3 ? BOT_DIST[BotBrain.favoriteRange()] : 5;
         if (game.weapons.reloading && this.hp > 40 && s > 0.35) want = 2.4; // you're reloading: it rushes you
+        else if (this.almostEmpty(game) && this.hp > 40 && s > 0.45) want = 3; // it counted your bullets: you're about to run dry
+        if (BotBrain.load().melee > 0.3 && BotBrain.confidence() > 0.3) want = Math.max(want, 2.6); // out of your arm's reach
         const toward = dist > want + 1.5 ? 1 : dist < want - 1.5 ? -0.8 : 0;
         mx = nx * toward - ny * this.side * 0.85;
         my = ny * toward + nx * this.side * 0.85;
@@ -324,7 +370,9 @@ class DuelBot extends Rival {
       if (this.aimT <= 0) { if (sees) this.fire(game, p, dist, this.aimGun); }
       return;
     }
-    const reaction = 0.6 - 0.5 * s;
+    let reaction = 0.6 - 0.5 * s;
+    if (this.ambushT > 0) reaction = 0.08;                                  // it was waiting for you
+    else if (this.inFavSpot(p) && s > 0.4) reaction *= 0.55;               // it expected you there
     if (this.punishT > 0 && sees && this.fireT > 0.12 && this.reloadT <= 0 && s > 0.4) this.fireT = 0.12; // your dash is recharging: shoot now
     if (sees && this.seenT >= reaction && this.fireT <= 0 && this.reloadT <= 0) this.shoot(game, p, dist);
     else if (!sees && this.lastSeen && game.time - this.lastSeen.t < 3 && this.grenades > 0 && this.grenadeCd <= 0 && s > 0.3) {
@@ -346,7 +394,32 @@ class DuelBot extends Rival {
       }
       return best && { x: best.x, y: best.y, kind: 'pickup' };
     };
-    if (this.hp < 30 + 25 * s) { const m = near('health', 14); if (m) return m; }
+    const d = BotBrain.load(), sure = BotBrain.confidence() > 0.3 && s > 0.4;
+    // hurt, and you always chase: it waits around a corner for you instead of running
+    if (this.ambushT > 0) { const c = this.ambushSpot; if (c) return c; }
+    if (this.hp < 35 && sees && sure && d.chase > 0.55 && !this.ambushSpot) {
+      const c = this.cover(p);
+      if (c) { this.ambushT = 4; this.ambushSpot = c; this.say('readChase'); return c; }
+    }
+    if (this.hp < 30 + 25 * s) {
+      const m = near('health', 14);
+      if (m) { if (this.retreatAt < 0) this.retreatAt = game.time; return m; }
+    }
+    // you're low and you always run for a medkit: it goes to the medkit nearest to you
+    if (p.alive && p.hp < 40 && sure && d.medRun > 0.55) {
+      let best = null, bd = 12;
+      for (const q of game.pickups) {
+        if (q.taken || q.type !== 'health') continue;
+        const dd = Math.hypot(q.x - p.x, q.y - p.y);
+        if (dd < bd) { bd = dd; best = q; }
+      }
+      if (best) { this.say('readMed'); return { x: best.x, y: best.y, kind: 'intercept' }; }
+    }
+    // it just left your sight and you like grenades around corners: don't stand where you saw it
+    if (!sees && sure && d.cornerNade > 0.4 && this.lostSightAt >= 0 && game.time - this.lostSightAt < 2) {
+      const c = this.cover(p);
+      if (c) { this.say('readNade'); return c; }
+    }
     if (!sees || dist > 8) {
       const c = near('weapon', 18, q => !q.byBot && !this.guns.has(WEAPONS[q.weapon].id) && BOT_GUNS[WEAPONS[q.weapon].id]);
       if (c) return c;
@@ -542,6 +615,8 @@ class DuelBot extends Rival {
     if (source !== 'glitch') {
       BotBrain.noteHit(Math.hypot(p.x - this.x, p.y - this.y), source, d);
       if (this.hitShot !== this.shots) { this.hitShot = this.shots; this.hits++; } // one hit per shot (shotgun pellets count once)
+      if (source === 'punch' || source === 'choke') { BotBrain.learn('melee', 1, 0.2); this.punched = true; }
+      BotBrain.noteSpot(this.roomOf(p), d);
     }
     if (game.settings.damageNumbers) Effects.damageNumber(this, d);
     game.playAt('robot_hurt', this.x, this.y, 0.6, 0.05);
@@ -623,6 +698,66 @@ class DuelBot extends Rival {
     }
   }
 
+  // ----- hidden habits -----
+  readMore(game, p, sees, dist, dt) {
+    const t = game.time, ws = game.weapons, d = BotBrain.load();
+    // your magazine when you reload: early (lots left) or dry
+    if (ws.reloading && !this.wasReloadingM) {
+      const left = ws.state.mag / Math.max(1, ws.magSize());
+      BotBrain.learn('reloadAt', left, 0.12);
+      if (BotBrain.confidence() > 0.5 && sees) this.say(d.reloadAt < 0.15 ? 'readAmmo' : d.reloadAt > 0.5 ? 'readEarly' : '');
+    }
+    this.wasReloadingM = ws.reloading;
+    // low on health: did you go for a medkit?
+    if (p.alive && p.hp < 40 && this.hpWas >= 40) this.lowSince = t;
+    if (this.lowSince >= 0) {
+      if (p.hp > this.hpWas + 20) { BotBrain.learn('medRun', 1, 0.2); this.lowSince = -1; }       // you healed
+      else if (t - this.lowSince > 8 || !p.alive) { BotBrain.learn('medRun', 0, 0.2); this.lowSince = -1; }
+    }
+    this.hpWas = p.hp;
+    // it left your sight: a grenade from you soon after?
+    if (!sees && this.seenBefore) this.lostSightAt = t;
+    this.seenBefore = sees;
+    const nades = ws.grenades;
+    if (this.nadesWas >= 0 && nades < this.nadesWas && this.lostSightAt >= 0 && t - this.lostSightAt < 3) { BotBrain.learn('cornerNade', 1, 0.2); this.lostSightAt = -1; }
+    else if (this.lostSightAt >= 0 && t - this.lostSightAt > 3) { BotBrain.learn('cornerNade', 0, 0.06); this.lostSightAt = -1; }
+    this.nadesWas = nades;
+    // it backed off hurt: did you come after it?
+    if (this.retreatAt >= 0 && t - this.retreatAt > 3) {
+      BotBrain.learn('chase', sees && dist < 9 ? 1 : 0, 0.2);
+      this.retreatAt = -1;
+    }
+    // the ambush ends when you show up (it shoots first) or after a while
+    if (this.ambushT > 0) { this.ambushT -= dt; if (this.ambushT <= 0 || (sees && this.seenT > 0.3)) { this.ambushT = 0; this.ambushSpot = null; } }
+    else if (this.hp > 60) this.ambushSpot = null;
+    // up close: did you use the arm?
+    if (dist < 2) this.closeT += dt;
+    else if (dist > 2.8 && this.closeT > 0.5) {
+      if (!this.punched) BotBrain.learn('melee', 0, 0.08);
+      else this.say('readArm');
+      this.closeT = 0; this.punched = false;
+    }
+  }
+
+  // it counts your bullets: you shoot until empty, and there are only a few left
+  almostEmpty(game) {
+    const ws = game.weapons, d = BotBrain.load();
+    if (ws.def.infinite || ws.reloading || BotBrain.confidence() < 0.3 || d.reloadAt > 0.25) return false;
+    return ws.state.mag / Math.max(1, ws.magSize()) < 0.2;
+  }
+
+  roomOf(p) {
+    for (const r of Level.layout.rooms) if (p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h) return r.name;
+    return null;
+  }
+
+  inFavSpot(p) {
+    const fav = BotBrain.favoriteSpot();
+    if (!fav || this.roomOf(p) !== fav) return false;
+    if (this.seenT < 0.05) this.say('readSpot');
+    return true;
+  }
+
   // where your side-steps will take you in t seconds (its learned guess)
   predictStep(p, t) {
     const d = BotBrain.load(), c = BotBrain.confidence() * this.skill;
@@ -636,6 +771,7 @@ class DuelBot extends Rival {
 
   // a line about what it figured out (not too often)
   say(kind) {
+    if (!kind || !BOT_TAUNTS[kind]) return;
     if (!this.said) this.said = {};
     if (Game.time - (this.said[kind] || -99) < 25) return;
     this.said[kind] = Game.time;
