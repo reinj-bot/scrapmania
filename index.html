@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scrapmania</title>
 <link rel="icon" type="image/png" href="logo.png">
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#050608">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -401,13 +400,12 @@
 <script src="js/game.js"></script>
 <script>ScreenFit.init();</script>
 <script>
-// Web app version (installed from Edge or Brave): keep a copy of the game so it starts offline.
-// Not used by the desktop program or when the page is opened as a file.
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
-  // No reload when a new sw.js takes over: sw.js always fetches the newest files first, so the
-  // open page is already the new version (the old reload restarted the game ~5 s after opening).
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+// The website can't be installed and keeps no offline copy of the game (the owner's choice).
+// Older versions could: remove their saved copy (saves and settings are kept).
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(list => list.forEach(r => r.unregister())).catch(() => {});
 }
+if (window.caches) caches.keys().then(keys => keys.filter(k => k.startsWith('scrapmania-')).forEach(k => caches.delete(k))).catch(() => {});
 </script>
 </body>
 </html>
