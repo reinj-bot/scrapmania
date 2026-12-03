@@ -23,6 +23,7 @@
 //   and picks its own two guns to beat your favorite one.
 // - YOUR MAPS (BotBrain.maps): how well you do on each map against it. On a map where you do better than
 //   usual it plays harder (LEARNS level only), and it tells you it knows.
+// - YOUR TIME OF DAY (BotBrain.times): the same for morning / afternoon / evening / night (your computer's clock).
 
 const BOT_LEVELS = {
   learn:  { label: 'LEARNS' },          // skill from the saved profile
@@ -47,6 +48,8 @@ const BOT_TAUNTS = {
   start: ['GLITCH ONLINE. LET\'S DANCE.', 'SCANNING PILOT... THREAT LEVEL: SNACK.', 'MY CIRCUITS ARE WARM. ARE YOU READY?'],
   bestMap: ['THIS IS YOUR BEST MAP. I CAME PREPARED.', 'YOU WIN A LOT HERE. NOT TODAY.', 'YOUR FAVORITE MAP? I STUDIED IT TOO.'],
   worstMap: ['YOU NEVER DO WELL ON THIS MAP. SHOW ME SOMETHING NEW.', 'THIS MAP IS MINE AND YOU KNOW IT.'],
+  bestTime: ['YOU ALWAYS PLAY WELL AT THIS HOUR. I SET AN ALARM.', 'YOUR BEST TIME OF DAY? MINE TOO.'],
+  worstTime: ['YOU ARE NOT AT YOUR BEST AT THIS HOUR. I KNOW.', 'GETTING TIRED? YOU ALWAYS STRUGGLE AT THIS HOUR.'],
   learned: ['I HAVE STUDIED YOUR MOVES.', 'I REMEMBER HOW YOU PLAY.', 'LOADING YOUR HABITS... DONE.'],
   scored: ['CALCULATED.', 'DELETED.', 'TOO SLOW, PILOT.', 'ERROR 404: YOUR DODGE NOT FOUND.', 'THAT ONE IS GOING IN MY HIGHLIGHT REEL.', 'PREDICTABLE.'],
   died: ['REBOOTING... THAT WAS A FLUKE.', 'OUCH. NOTED IN MY LOGS.', 'LUCKY SHOT. PROBABLY.', 'SYSTEM DAMAGE. I WILL REMEMBER THAT.', 'RECALCULATING...'],
@@ -116,6 +119,7 @@ const BotBrain = {
       spots: d.spots && typeof d.spots === 'object' ? d.spots : {}, // per map: the rooms you fight it from
       held: d.held && typeof d.held === 'object' ? d.held : {},     // seconds you fought it with each gun
       maps: d.maps && typeof d.maps === 'object' ? d.maps : {},     // per map: { me: your destroys, them: its destroys, games, wins }
+      times: d.times && typeof d.times === 'object' ? d.times : {}, // the same per time of day (morning / afternoon / evening / night)
       scopeTime: ok(d.scopeTime) ? d.scopeTime : 0.8,               // how long you aim the scope before the shot
     };
     return this.data;
@@ -188,40 +192,46 @@ const BotBrain = {
     return Math.min(1, Math.abs(d.dodgeSide) * 0.7 + Math.max(0, 1.2 - d.rhythm) * 0.4) * this.confidence();
   },
 
-  // ----- your maps -----
-  mapStats(id = Level.mapId) {
-    const m = this.load().maps;
+  // ----- your maps and your time of day -----
+  // table: 'maps' (key = map id) or 'times' (key = 'morning' / 'afternoon' / 'evening' / 'night')
+  period() { const h = new Date().getHours(); return h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : h >= 18 && h < 23 ? 'evening' : 'night'; },
+  stat(table, id) {
+    const m = this.load()[table];
     if (!m[id] || typeof m[id] !== 'object') m[id] = {};
     for (const k of ['me', 'them', 'games', 'wins']) if (!Number.isFinite(m[id][k])) m[id][k] = 0;
     return m[id];
   },
-  // who scored on this map ('me' = you destroyed it, 'them' = it destroyed you)
-  noteMap(who) { this.mapStats()[who]++; },
-  // how much better (+) or worse (-) you do on a map than on all maps together, about -1..+1 (0 = not sure yet)
-  mapEdge(id = Level.mapId) {
-    const m = this.load().maps, s = this.mapStats(id);
+  mapStats(id = Level.mapId) { return this.stat('maps', id); },
+  // who scored ('me' = you destroyed it, 'them' = it destroyed you): counted for this map and this time of day
+  noteMap(who) { this.stat('maps', Level.mapId)[who]++; this.stat('times', this.period())[who]++; },
+  // how much better (+) or worse (-) you do there than overall, about -1..+1 (0 = not sure yet)
+  edge(table, id) {
+    const m = this.load()[table], s = this.stat(table, id);
     let me = 0, them = 0;
     for (const k of Object.keys(m)) { me += m[k].me || 0; them += m[k].them || 0; }
     const here = (s.me + 2) / (s.them + 2), all = (me + 2) / (them + 2);
     const sure = Math.min(1, (s.me + s.them) / 15);
     return Math.max(-1, Math.min(1, Math.log(here / all) * 1.5)) * sure;
   },
-  // your best map (by how much better you do there), for the duel screen
-  bestMap() {
+  mapEdge(id = Level.mapId) { return this.edge('maps', id); },
+  timeEdge(id = this.period()) { return this.edge('times', id); },
+  best(table, ok = () => true) {
     let best = null, e = 0.15;
-    for (const id of Object.keys(this.load().maps)) {
-      if (!LEVELS[id]) continue;
-      const v = this.mapEdge(id);
+    for (const id of Object.keys(this.load()[table])) {
+      if (!ok(id)) continue;
+      const v = this.edge(table, id);
       if (v > e) { e = v; best = id; }
     }
     return best;
   },
+  bestMap() { return this.best('maps', id => !!LEVELS[id]); },
+  bestTime() { return this.best('times', id => ['morning', 'afternoon', 'evening', 'night'].includes(id)); },
 
   // the match is over: the saved skill moves towards a fair fight
   onEnd(result, me, them) {
     const d = this.load();
     d.matches++;
-    const ms = this.mapStats(); ms.games++; if (result === 'win') ms.wins++;
+    for (const st of [this.mapStats(), this.stat('times', this.period())]) { st.games++; if (result === 'win') st.wins++; }
     if (this.learning()) {
       const margin = Math.abs(me - them) / Math.max(1, me, them); // 5-0 counts more than 5-4
       d.skill += (result === 'win' ? 1 : -1) * (0.04 + 0.08 * margin);
@@ -239,9 +249,10 @@ const BotBrain = {
 
   statsText() {
     const d = this.load();
-    const best = this.bestMap();
+    const best = this.bestMap(), time = this.bestTime();
     return (this.learning() ? 'GLITCH SKILL: ' + Math.round(d.skill * 100) + '%' : 'GLITCH: ' + BOT_LEVELS[Duel.opts.bot].label) +
-      (best ? '   YOUR BEST MAP VS GLITCH: ' + LEVELS[best].name : '');
+      (best ? '   YOUR BEST MAP VS GLITCH: ' + LEVELS[best].name : '') +
+      (time ? '   YOU PLAY BEST IN THE ' + time.toUpperCase() : '');
   },
 };
 
@@ -344,10 +355,11 @@ class DuelBot extends Rival {
     this.reset();
     const learned = BotBrain.learning() && BotBrain.load().matches > 0;
     // your maps: harder where you do well (only on LEARNS; the fixed levels stay fixed)
-    const edge = BotBrain.mapEdge();
-    this.mapAdj = BotBrain.learning() ? Math.max(-0.08, Math.min(0.15, edge * 0.15)) : 0;
-    const mapLine = edge > 0.3 ? 'bestMap' : edge < -0.3 ? 'worstMap' : null;
-    setTimeout(() => Bot.taunt(mapLine || (learned ? 'learned' : 'start'), true), 1500);
+    // and your time of day: the same idea (the two together never add more than +0.2 / -0.1)
+    const edge = BotBrain.mapEdge(), tEdge = BotBrain.timeEdge();
+    this.mapAdj = BotBrain.learning() ? Math.max(-0.1, Math.min(0.2, Math.max(-0.08, Math.min(0.15, edge * 0.15)) + tEdge * 0.08)) : 0;
+    const line = edge > 0.3 ? 'bestMap' : edge < -0.3 ? 'worstMap' : tEdge > 0.3 ? 'bestTime' : tEdge < -0.3 ? 'worstTime' : null;
+    setTimeout(() => Bot.taunt(line || (learned ? 'learned' : 'start'), true), 1500);
   }
 
   // (+0.08: a bit stronger all round; on LEARNS it also plays harder on your best maps and eases off on your worst)
