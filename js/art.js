@@ -1351,8 +1351,11 @@ const Art = {
     r(7, 21, 10, 2, '#2a2a2a'); r(11, 21, 2, 2, '#c0a040');
 
     // thick arms in suit sleeves (a metal shoulder cap on the machine side), bare hand and robot hand
-    r(1, 12, 4, 9, suit); r(1, 13, 1, 8, dark); r(3, 14, 1, 2, light); r(1, 17, 4, 1, dark);
-    r(2, 11, 3, 1, metal); r(1, 12, 4, 2, metal); r(2, 11, 2, 1, metalLight); r(1, 13, 4, 1, metalDark);
+    r(1, 12, 4, 9, suit); r(1, 13, 1, 8, dark); r(3, 15, 1, 2, light); r(1, 17, 4, 1, dark);
+    // machine shoulder: one rounded armor pad that runs on from the neck and the chest plate
+    r(2, 11, 8, 1, metal); r(3, 11, 3, 1, metalLight);
+    r(1, 12, 5, 2, metal); r(1, 12, 1, 2, metalLight); r(2, 12, 3, 1, metalLight); r(3, 13, 1, 1, metalDark);
+    r(1, 14, 5, 1, metalDark);
     r(19, 12, 4, 9, suit); r(19, 11, 3, 1, suit); r(19, 12, 3, 1, light); r(22, 13, 1, 8, dark); r(20, 14, 1, 2, light); r(19, 17, 4, 1, dark);
     r(1, 21, 4, 2, skin); r(1, 22, 4, 1, skinDark);
     r(19, 21, 1, 2, metalLight); r(20, 21, 1, 2, metal); r(21, 21, 2, 2, metalDark); r(20, 22, 1, 1, visor); // a robot hand (the game maker's design)
