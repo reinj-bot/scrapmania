@@ -1224,6 +1224,7 @@ const Art = {
     }));
     S.healthStation = station('#103a1c', r => { r(6, 4, 2, 6, '#60ff80'); r(4, 6, 6, 2, '#60ff80'); });
     S.ammoStation = station('#3a2a08', r => { for (let i = 0; i < 3; i++) { r(4 + i * 2, 5, 1, 5, '#ffd040'); r(4 + i * 2, 4, 1, 1, '#fff0a0'); } });
+    S.shieldStation = station('#0a1e3a', r => { r(4, 4, 6, 4, '#40a0ff'); r(5, 8, 4, 1, '#40a0ff'); r(6, 9, 2, 1, '#40a0ff'); r(5, 5, 4, 1, '#a0d8ff'); });
     S.alarmStation = station('#3a0808', r => { r(5, 5, 4, 4, '#ff3020'); r(5, 5, 4, 1, '#ff9080'); r(4, 9, 6, 1, '#801010'); });
 
     // ---- breakables ----

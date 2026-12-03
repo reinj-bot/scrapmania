@@ -3,6 +3,7 @@
 //  - turret: stand next to it for 3 seconds to hack it, then it shoots robots for a minute
 //  - health station / ammo station: a refill, then a recharge wait
 //  - alarm button: every robot on the map runs to it for 10 seconds
+//  - shield station: +50 armor (shield), then a recharge wait
 // They are placed automatically (same spots every game on a map): against a wall, spread out,
 // reachable from the start.
 
@@ -11,7 +12,11 @@ const GADGETS = {
   health: { count: 2, use: 'USE HEALTH STATION', amount: 40, recharge: 60 },
   ammo: { count: 2, use: 'USE AMMO STATION', recharge: 45 },
   alarm: { count: 2, use: 'PRESS ALARM BUTTON', lure: 10, recharge: 40 },
+  shield: { count: 2, use: 'USE SHIELD STATION', amount: 50, recharge: 60 },
 };
+
+// Shield plates lying on every map (like medkits): how many, and they come back like medkits do.
+const MAP_SHIELDS = 3;
 
 const Gadgets = {
   list: [],
@@ -78,6 +83,13 @@ const Gadgets = {
       this.recharge(g, def);
       Sound.play('pickup_ammo');
       game.message('AMMO REFILLED', '#ffd040');
+    } else if (g.kind === 'shield') {
+      if (p.armor >= CONFIG.ARMOR_MAX) { game.message('SHIELD ALREADY FULL', '#a0a8b0'); return; }
+      p.armor = Math.min(CONFIG.ARMOR_MAX, p.armor + def.amount);
+      this.recharge(g, def);
+      Sound.play('pickup_health');
+      game.message('+' + def.amount + ' SHIELD', '#40a0ff');
+      game.flashScreen('#40a0ff', 0.15);
     } else if (g.kind === 'alarm') {
       game.lure = { x: g.x, y: g.y, time: def.lure };
       Level.flowFrom = -1;
@@ -89,6 +101,12 @@ const Gadgets = {
   },
 
   recharge(g, def) { g.state = 'recharge'; g.timer = def.recharge; },
+
+  // shield plates that lie on the map and come back like medkits (picked away from the stations)
+  addShieldSpots() {
+    for (const s of Spots.pick(MAP_SHIELDS, { minGap: 8, seed: 'shields', avoid: this.list }))
+      Level.pickupSpots.push({ x: s.x, y: s.y, type: 'armor', once: false });
+  },
 
   updateTurret(g, def, dt, game) {
     const p = game.player;
@@ -147,7 +165,7 @@ const Gadgets = {
     const out = [];
     for (const g of this.list) {
       if (g.state === 'recharge') continue;
-      const c = g.kind === 'health' ? [0.3, 1, 0.4] : g.kind === 'ammo' ? [1, 0.85, 0.3] : g.kind === 'alarm' ? [1, 0.2, 0.15]
+      const c = g.kind === 'health' ? [0.3, 1, 0.4] : g.kind === 'ammo' ? [1, 0.85, 0.3] : g.kind === 'alarm' ? [1, 0.2, 0.15] : g.kind === 'shield' ? [0.25, 0.6, 1]
         : g.state === 'active' ? [0.3, 0.9, 1] : [1, 0.3, 0.2];
       out.push({ x: g.x, y: g.y, c, radius: 2.5, intensity: 0.55 + Math.sin(time * 3 + g.x) * 0.1 });
     }

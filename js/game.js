@@ -65,16 +65,20 @@ const Game = {
     Traps.init();
     Barrels.init();
     Gadgets.init();
+    Gadgets.addShieldSpots();
     Breakables.init();
     Teleporters.init();
     CrackedWalls.init();
   },
 
-  // Every secret vault holds the Tesla Cannon (the 'vault' gun in WEAPONS).
+  // Every secret vault holds the Tesla Cannon (the 'vault' gun in WEAPONS) and a shield plate.
   addVaults() {
     const tesla = WEAPONS.findIndex(w => w.vault);
     for (const r of Level.layout.rooms) {
-      if (r.name.startsWith('SECRET STASH')) this.pickups.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, type: 'weapon', weapon: tesla, vault: true, spot: -1, taken: false, life: Infinity });
+      if (!r.name.startsWith('SECRET STASH')) continue;
+      this.pickups.push({ x: r.x + r.w / 2, y: r.y + r.h / 2, type: 'weapon', weapon: tesla, vault: true, spot: -1, taken: false, life: Infinity });
+      const sx = r.x + r.w / 2 + (r.w > 2 ? 1 : 0), sy = r.y + r.h / 2 + (r.w > 2 ? 0 : 1);
+      if (!Level.isBlocked(sx, sy)) this.pickups.push({ x: sx, y: sy, type: 'armor', vault: true, spot: -1, taken: false, life: Infinity });
     }
   },
 

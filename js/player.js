@@ -100,7 +100,7 @@ class Player {
         game.message('AMMO PICKED UP', '#ffd040');
       }
       p.taken = true;
-      if (game.mode === 'duel') Duel.onTake(p); // gone for the other player too
+      if (game.mode === 'duel') { Duel.onTake(p); if (Duel.bot && p.spot >= 0) BotBrain.bump('picks', String(p.spot)); } // gone for the other player too (GLITCH notes your favorite pickups)
       else if (game.coop) Coop.onTake(p);
       game.flashScreen('#ffffff', 0.12);
     }

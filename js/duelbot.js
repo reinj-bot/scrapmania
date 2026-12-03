@@ -21,6 +21,11 @@
 //   It fights each one its own way (shotgun: keeps its distance; sniper: side-steps all the time and
 //   dashes when you scope in; rockets: gets in your face...), better the more it has seen that gun,
 //   and picks its own two guns to beat your favorite one.
+// - YOUR STYLE (readStyle): the side you miss it on most (it steps that way more), how fast you turn
+//   (slow turners get flanked), which way you dash (it shoots where you land), which way you run from its
+//   grenades (it throws them there), whether you rush in angry after it gets you (it sets a trap), whether
+//   you play safe when ahead and rush when behind (it pushes or waits), where you go after you come back
+//   (it waits on that path) and which pickups you go for (it gets there first or camps them).
 // - YOUR MAPS (BotBrain.maps): how well you do on each map against it. On a map where you do better than
 //   usual it plays harder (LEARNS level only), and it tells you it knows.
 // - YOUR TIME OF DAY (BotBrain.times): the same for morning / afternoon / evening / night (your computer's clock).
@@ -66,6 +71,15 @@ const BOT_TAUNTS = {
   readNade: ['NOT FALLING FOR THAT GRENADE AGAIN.', 'I KNOW YOU THROW ONE AROUND THE CORNER.'],
   readChase: ['I KNEW YOU WOULD FOLLOW ME.', 'CHASING A HURT ROBOT? CLASSIC MISTAKE.'],
   readArm: ['KEEPING MY DISTANCE FROM THAT ARM.', 'NO MORE PUNCHES FOR YOU.'],
+  readWeak: ['YOU MISS A LOT WHEN I GO THIS WAY.', 'FOUND YOUR WEAK SIDE.'],
+  readTurn: ['YOU TURN TOO SLOWLY. I AM BEHIND YOU.', 'LOOK BEHIND YOU. TOO LATE.'],
+  readDashDir: ['I KNEW WHICH WAY YOU WOULD DASH.', 'SAME DASH AS ALWAYS.'],
+  readNadeEsc: ['YOU ALWAYS RUN THE SAME WAY FROM MY GRENADES.', 'RUNNING FROM MY GRENADE? THAT WAY IS COVERED.'],
+  readTilt: ['ANGRY? YOU ALWAYS RUSH IN AFTER I GET YOU.', 'COME AT ME. I AM WAITING.'],
+  readLead: ['PLAYING IT SAFE NOW THAT YOU ARE AHEAD? I AM COMING.', 'HIDING WITH THE LEAD? NOT TODAY.'],
+  readBehind: ['YOU RUSH WHEN YOU ARE BEHIND. I CAN BE PATIENT.', 'DESPERATE? I CAN WAIT.'],
+  readRespawn: ['I KNOW WHERE YOU GO AFTER YOU COME BACK.', 'SAME ROUTE AS LAST TIME.'],
+  readPickup: ['WAITING FOR THIS PICKUP? ME TOO.', 'YOUR FAVORITE PICKUP IS MINE NOW.'],
   readAim: ['YOUR AIM IS GOOD. I WILL NOT STAND STILL.', 'SHARP SHOOTER DETECTED. TAKING COVER.'],
   won: ['VICTORY.EXE COMPLETE. GG.', 'GG. UPLOADING YOUR MISTAKES TO MY BRAIN.'],
   lost: ['IMPOSSIBLE... RECALIBRATING FOR NEXT TIME.', 'YOU WIN THIS ONE. I AM LEARNING.'],
@@ -94,7 +108,7 @@ const BotBrain = {
     if (this.data) return this.data;
     let d = null;
     try { d = JSON.parse(Store.get(this.KEY) || 'null'); } catch (e) { d = null; }
-    const ok = v => Number.isFinite(v);
+    const ok = v => Number.isFinite(v), obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
     d = d && typeof d === 'object' ? d : {};
     this.data = {
       skill: ok(d.skill) ? Math.max(0.1, Math.min(1, d.skill)) : 0.45,
@@ -121,6 +135,18 @@ const BotBrain = {
       maps: d.maps && typeof d.maps === 'object' ? d.maps : {},     // per map: { me: your destroys, them: its destroys, games, wins }
       times: d.times && typeof d.times === 'object' ? d.times : {}, // the same per time of day (morning / afternoon / evening / night)
       scopeTime: ok(d.scopeTime) ? d.scopeTime : 0.8,               // how long you aim the scope before the shot
+      // your style
+      weak: obj(d.weak) ? d.weak : {},                              // your shots and hits while it steps left / right (ls, lh, rs, rh)
+      turnTime: ok(d.turnTime) ? d.turnTime : 0.45,                 // seconds you need to turn around to it
+      dashDir: obj(d.dashDir) ? d.dashDir : {},                     // your dashes: f (at it), b (away), l, r
+      nadeEsc: ok(d.nadeEsc) ? d.nadeEsc : 0,                       // which way you run from its grenades (+1 / -1 sideways)
+      nadeBack: ok(d.nadeBack) ? d.nadeBack : 0.5,                  // how often you run straight back from them
+      nadeSeen: ok(d.nadeSeen) ? d.nadeSeen : 0,
+      tilt: ok(d.tilt) ? d.tilt : 0.3,                              // how often you rush in right after it gets you
+      aggAhead: ok(d.aggAhead) ? d.aggAhead : 0.4,                  // how much you push at it when you are ahead
+      aggBehind: ok(d.aggBehind) ? d.aggBehind : 0.4,               // ... and when you are behind
+      after: obj(d.after) ? d.after : {},                           // per map: 'from room>to room' where you go after you come back
+      picks: obj(d.picks) ? d.picks : {},                           // per map: the pickup spots you take
     };
     return this.data;
   },
@@ -168,6 +194,41 @@ const BotBrain = {
     return best;
   },
   knows(gun) { return Math.min(1, (this.load().held[gun] || 0) / 60); },
+
+  // ----- your style -----
+  // your shots (hit = false) and hits (hit = true) while it side-steps one way (side: -1 / +1)
+  noteSide(side, hit) {
+    const w = this.load().weak, k = (side > 0 ? 'r' : 'l') + (hit ? 'h' : 's');
+    w[k] = (w[k] || 0) + 1;
+    if ((w.ls || 0) + (w.rs || 0) > 400) for (const x of Object.keys(w)) w[x] *= 0.5;
+  },
+  // the side you miss it on (-1 / +1), or 0 when it is not sure yet
+  weakSide() {
+    const w = this.load().weak, ls = w.ls || 0, rs = w.rs || 0;
+    if (ls < 15 || rs < 15) return 0;
+    const l = (w.lh || 0) / ls, r = (w.rh || 0) / rs;
+    return Math.abs(l - r) < 0.08 ? 0 : l < r ? -1 : 1;
+  },
+  // your usual dash ('f' / 'b' / 'l' / 'r'), or null
+  favoriteDash() {
+    const t = this.load().dashDir;
+    let n = 0, best = null, bn = 0;
+    for (const k of ['f', 'b', 'l', 'r']) { const v = t[k] || 0; n += v; if (v > bn) { bn = v; best = k; } }
+    return n >= 8 && bn / n > 0.45 ? best : null;
+  },
+  bump(table, key, amount = 1) {
+    const m = this.load()[table], map = Level.mapId;
+    if (!m[map] || typeof m[map] !== 'object') m[map] = {};
+    m[map][key] = Math.min(200, (m[map][key] || 0) + amount);
+  },
+  // the most common key in a per-map table (keys starting with 'prefix'), if it is clearly the favorite
+  favorite(table, prefix = '', min = 4, share = 0.4) {
+    const m = this.load()[table][Level.mapId];
+    if (!m) return null;
+    let n = 0, best = null, bn = 0;
+    for (const [k, v] of Object.entries(m)) { if (!k.startsWith(prefix)) continue; n += v; if (v > bn) { bn = v; best = k; } }
+    return bn >= min && bn / n >= share ? best : null;
+  },
 
   // the room you fight it from most on this map (or null)
   favoriteSpot() {
@@ -242,6 +303,8 @@ const BotBrain = {
     d.reads = Math.min(d.reads, 120); // stays sure, but keeps re-checking
     for (const m of Object.keys(d.spots)) for (const r of Object.keys(d.spots[m])) d.spots[m][r] *= 0.9;
     for (const k of Object.keys(d.held)) d.held[k] *= 0.9;
+    const fade = (o, f) => { for (const k of Object.keys(o)) if (Number.isFinite(o[k])) o[k] *= f; else if (o[k] && typeof o[k] === 'object') fade(o[k], f); };
+    fade(d.weak, 0.85); fade(d.dashDir, 0.85); fade(d.after, 0.9); fade(d.picks, 0.9);
     for (const k of Object.keys(d.guns)) d.guns[k] *= 0.85;
     this.save();
     Bot.taunt(result === 'win' ? 'lost' : 'won', true);
@@ -351,6 +414,16 @@ class DuelBot extends Rival {
     this.retreatAt = -1;        // it backed off hurt (do you chase?)
     this.ambushT = 0;           // waiting around a corner for you
     this.closeT = 0; this.punched = false; // up close (do you use the arm?)
+    // your style
+    this.turnFrom = -1;         // it got out of your view (how fast do you turn to it?)
+    this.dashRead = 0;          // it called your dash right: easier shots for a moment
+    this.nadeWatch = null;      // its last grenade: which way do you run?
+    this.pAlive = true;         // to see you come back after it got you
+    this.tiltWatch = null;      // after it got you: do you rush in?
+    this.routeWatch = null;     // after you came back: where do you go?
+    this.routeGoal = null;      // where it thinks you are going
+    this.camp = null;           // a pickup of yours it is camping
+    this.aggT = 0;
     this.thinkT = 0;
     this.reset();
     const learned = BotBrain.learning() && BotBrain.load().matches > 0;
@@ -407,6 +480,7 @@ class DuelBot extends Rival {
     if (this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) this.mag = BOT_MAG; }
     this.read(game, p, sees, dx, dy, dist);
     this.readMore(game, p, sees, dist, dt);
+    this.readStyle(game, p, sees, dist, dt);
     this.dodge(game);
     this.grabPickups(game);
 
@@ -426,13 +500,23 @@ class DuelBot extends Rival {
         const underFire = game.time - this.lastShotAt < 0.25;
         if (underFire && this.strafeT > 0.3 && Math.random() < dt * (2 + 4 * BotBrain.load().accuracy) * s) this.strafeT = 0;
         const cn = this.counter(game);
-        if (this.strafeT <= 0) { this.side = -this.side; this.strafeT = (0.3 + Math.random() * (1.2 - s * 0.7)) / (cn ? 1 + (cn.jukes - 1) * cn.k : 1); }
+        if (this.strafeT <= 0) {
+          this.side = -this.side; this.strafeT = (0.3 + Math.random() * (1.2 - s * 0.7)) / (cn ? 1 + (cn.jukes - 1) * cn.k : 1);
+          // you turn slowly: it steps away from your crosshair (around to your side and back)
+          if (this.slowTurner() && Math.random() < 0.7) { this.side = -Math.sign(this.offAim(p)) || this.side; this.say('readTurn'); }
+          // you miss it more one way: it steps that way for longer
+          const weak = BotBrain.weakSide();
+          if (weak && s > 0.4 && BotBrain.confidence() > 0.3) { this.strafeT *= this.side === weak ? 1.6 : 0.6; if (this.side === weak) this.say('readWeak'); }
+        }
         const nx = dx / dist, ny = dy / dist;
         let want = this.hp < 35 ? 9 : s > 0.3 ? BOT_DIST[BotBrain.favoriteRange()] : 5;
         if (game.weapons.reloading && this.hp > 40 && s > 0.35) want = 2.4; // you're reloading: it rushes you
         else if (this.almostEmpty(game) && this.hp > 40 && s > 0.45) want = 3; // it counted your bullets: you're about to run dry
         else if (cn && cn.min) want = Math.max(want, cn.min * cn.k + want * (1 - cn.k));   // your gun is deadly up close: it stays back
         else if (cn && cn.max) want = Math.min(want, cn.max * cn.k + want * (1 - cn.k));   // your gun is bad up close: it moves in
+        const plan = this.leadPlan();
+        if (plan === 'push' && this.hp > 50) want = Math.min(want, 4);   // you play safe when ahead: it comes to you
+        else if (plan === 'wait') want = Math.max(want, 8);               // you rush when behind: it keeps away and lets you come
         if (BotBrain.load().melee > 0.3 && BotBrain.confidence() > 0.3) want = Math.max(want, 2.6); // out of your arm's reach
         const toward = dist > want + 1.5 ? 1 : dist < want - 1.5 ? -0.8 : 0;
         mx = nx * toward - ny * this.side * 0.85;
@@ -468,7 +552,8 @@ class DuelBot extends Rival {
     if (this.ambushT > 0) reaction = 0.08;                                  // it was waiting for you
     else if (this.inFavSpot(p) && s > 0.4) reaction *= 0.55;               // it expected you there
     if (this.punishT > 0 && sees && this.fireT > 0.12 && this.reloadT <= 0 && s > 0.4) this.fireT = 0.12; // your dash is recharging: shoot now
-    if (sees && this.seenT >= reaction && this.fireT <= 0 && this.reloadT <= 0) this.shoot(game, p, dist);
+    if (sees && this.grenades > 0 && this.grenadeCd <= 0 && dist > 3 && dist < 6.5 && s > 0.5 && this.knowsNades() && Math.random() < dt * 0.5) this.throwGrenade(game, p.x, p.y);
+    else if (sees && this.seenT >= reaction && this.fireT <= 0 && this.reloadT <= 0) this.shoot(game, p, dist);
     else if (!sees && this.lastSeen && game.time - this.lastSeen.t < 3 && this.grenades > 0 && this.grenadeCd <= 0 && s > 0.3) {
       // you ducked around a corner: a grenade where you were
       const L = this.lastSeen, d = Math.hypot(L.x - this.x, L.y - this.y);
@@ -528,6 +613,16 @@ class DuelBot extends Rival {
     }
     if (sees) return 'fight';
     if (this.lastSeen && game.time - this.lastSeen.t < 6) return { x: this.lastSeen.x, y: this.lastSeen.y, kind: 'seen' };
+    // it knows where you go after you come back: it waits on the way
+    if (this.routeGoal && game.time < this.routeGoal.until) return this.routeGoal;
+    // your favorite pickup: it takes it first or waits next to it
+    const camp = this.campSpot(game);
+    if (camp) return camp;
+    // you turn slowly: it comes at you from behind
+    if (this.slowTurner()) {
+      const bx = p.x - Math.cos(p.angle) * 3, by = p.y - Math.sin(p.angle) * 3;
+      if (!Level.isBlocked(bx, by)) return { x: bx, y: by, kind: 'hunt' };
+    }
     return { x: p.x, y: p.y, kind: 'hunt' }; // it hears you somewhere: go looking
   }
 
@@ -655,6 +750,7 @@ class DuelBot extends Rival {
     const read = BotBrain.predictable();
     let chance = (0.22 + 0.46 * s) * (1 - Math.min(0.6, dist / g.range * 0.8)) * (p.moveAmount > 0.5 ? Math.min(1, 0.6 + 0.3 * s + 0.35 * read) : 1);
     if (this.punishT > 0) chance *= 1.3; // your dash is recharging
+    if (this.dashRead > 0) chance = Math.min(0.9, chance * 1.6); // it called your dash: it aimed where you land
     if (gun === 'shotgun') chance = Math.min(0.9, chance * 2.2);
     if (gun === 'sniper') chance = Math.min(0.85, 0.3 + 0.55 * s) * (p.moveAmount > 0.5 ? 0.6 + 0.3 * read : 1) * (this.punishT > 0 ? 1.3 : 1);
     const a = Math.atan2(p.y - this.y, p.x - this.x);
@@ -681,7 +777,16 @@ class DuelBot extends Rival {
   }
 
   throwGrenade(game, x, y) {
-    const G = CONFIG.GRENADE, a = Math.atan2(y - this.y, x - this.x);
+    const G = CONFIG.GRENADE, a0 = Math.atan2(y - this.y, x - this.x);
+    // it knows which way you run from its grenades: it throws there instead
+    if (this.knowsNades() && this.skill > 0.4) {
+      const d = BotBrain.load(), k = Math.min(1, d.nadeSeen / 6);
+      x += (-Math.sin(a0) * d.nadeEsc * 1.6 + Math.cos(a0) * (d.nadeBack - 0.5) * 2) * k;
+      y += (Math.cos(a0) * d.nadeEsc * 1.6 + Math.sin(a0) * (d.nadeBack - 0.5) * 2) * k;
+      this.say('readNadeEsc');
+    }
+    const a = Math.atan2(y - this.y, x - this.x);
+    this.nadeWatch = { t: game.time, a: a0, x: game.player.x, y: game.player.y };
     this.grenades--;
     this.grenadeCd = 7 - 3 * this.skill;
     PlayerShots.list.push({ kind: 'grenade', x: this.x + Math.cos(a) * 0.3, y: this.y + Math.sin(a) * 0.3, z: 0.45,
@@ -709,7 +814,7 @@ class DuelBot extends Rival {
     const p = game.player;
     if (source !== 'glitch') {
       BotBrain.noteHit(Math.hypot(p.x - this.x, p.y - this.y), source, d);
-      if (this.hitShot !== this.shots) { this.hitShot = this.shots; this.hits++; } // one hit per shot (shotgun pellets count once)
+      if (this.hitShot !== this.shots) { this.hitShot = this.shots; this.hits++; if (!explosive && source !== 'punch' && source !== 'choke') BotBrain.noteSide(this.side, true); } // one hit per shot (shotgun pellets count once)
       if (source === 'punch' || source === 'choke') { BotBrain.learn('melee', 1, 0.2); this.punched = true; }
       BotBrain.noteSpot(this.roomOf(p), d);
     }
@@ -750,6 +855,7 @@ class DuelBot extends Rival {
     if (fired) {
       if (sees) {
         this.shots++;
+        BotBrain.noteSide(this.side, false);
         if (this.seeSince >= 0 && t - this.lastShotAt > 1.5) BotBrain.learn('openDelay', Math.min(2, t - this.seeSince)); // your first shot after seeing it
         if (t - this.lastShotAt > 0.35) this.fireStart = t;
       }
@@ -768,7 +874,7 @@ class DuelBot extends Rival {
     this.wasReloading = rl;
     // your dash: right after it, you can't dash again for a moment
     const dashing = p.dashTime > 0;
-    if (dashing && !this.wasDashing) { this.punishT = CONFIG.DASH.cooldown * 0.8; if (this.watch) this.watch.dashed = true; }
+    if (dashing && !this.wasDashing) { this.punishT = CONFIG.DASH.cooldown * 0.8; if (this.watch) this.watch.dashed = true; if (sees) this.noteDash(p); }
     this.wasDashing = dashing;
     // which way you side-step (seen from GLITCH), and how often you switch
     if (sees && dist > 0.5) {
@@ -873,6 +979,122 @@ class DuelBot extends Rival {
     }
   }
 
+  // ----- your style -----
+  readStyle(game, p, sees, dist, dt) {
+    const t = game.time, d = BotBrain.load(), s = this.skill;
+    this.dashRead -= dt;
+    // how fast you turn: it left your view, how long until you face it?
+    if (sees && p.alive) {
+      const off = Math.abs(this.offAim(p));
+      if (off > 1.3 && this.turnFrom < 0) this.turnFrom = t;
+      else if (off < 0.2 && this.turnFrom >= 0) { BotBrain.learn('turnTime', Math.min(2, t - this.turnFrom), 0.15); this.turnFrom = -1; }
+    }
+    if (this.turnFrom >= 0 && (t - this.turnFrom > 3 || !sees)) this.turnFrom = -1; // you did not try to turn
+    // its grenade: which way did you run?
+    const nw = this.nadeWatch;
+    if (nw && t - nw.t > 1.1) {
+      if (p.alive) {
+        const ex = p.x - nw.x, ey = p.y - nw.y;
+        const lat = -ex * Math.sin(nw.a) + ey * Math.cos(nw.a), back = ex * Math.cos(nw.a) + ey * Math.sin(nw.a);
+        if (Math.hypot(ex, ey) > 0.6) {
+          BotBrain.learn('nadeEsc', Math.abs(lat) > 0.5 ? Math.sign(lat) : 0, 0.2);
+          BotBrain.learn('nadeBack', back > Math.abs(lat) ? 1 : 0, 0.2);
+          d.nadeSeen = Math.min(50, d.nadeSeen + 1);
+        }
+      }
+      this.nadeWatch = null;
+    }
+    // you came back after it got you
+    if (p.alive && !this.pAlive) this.onYouBack(game, p);
+    this.pAlive = p.alive;
+    // after it got you: did you rush right at it?
+    const tw = this.tiltWatch;
+    if (tw && tw.back >= 0) {
+      if (p.alive && dist < 6 && sees) { BotBrain.learn('tilt', 1, 0.2); this.tiltWatch = null; }
+      else if (t - tw.back > 9) { BotBrain.learn('tilt', 0, 0.2); this.tiltWatch = null; }
+    }
+    // after you came back: where did you go?
+    const rw = this.routeWatch;
+    if (rw && t - rw.t > 5) { const to = this.roomOf(p); if (p.alive && to && to !== rw.from) BotBrain.bump('after', rw.from + '>' + to); this.routeWatch = null; }
+    if (this.routeGoal && (sees || Math.hypot(this.routeGoal.x - this.x, this.routeGoal.y - this.y) < 1)) { if (sees) this.routeGoal = null; }
+    // ahead or behind: do you push at it?
+    this.aggT -= dt;
+    if (this.aggT <= 0 && p.alive && dist < 16) {
+      this.aggT = 0.5;
+      const lead = Duel.me - Duel.them;
+      const push = ((this.x - p.x) * this.pvx + (this.y - p.y) * this.pvy) / dist > 1.2 ? 1 : 0;
+      if (lead > 0) BotBrain.learn('aggAhead', push, 0.03);
+      else if (lead < 0) BotBrain.learn('aggBehind', push, 0.03);
+    }
+    // camping a pickup ends after a while or when you show up
+    if (this.camp && (t > this.camp.until || sees)) this.camp = null;
+  }
+
+  // how far off your crosshair it is (radians, + / -)
+  offAim(p) {
+    const a = Math.atan2(this.y - p.y, this.x - p.x) - p.angle;
+    return Math.atan2(Math.sin(a), Math.cos(a));
+  }
+
+  slowTurner() { return BotBrain.load().turnTime > 0.55 && BotBrain.confidence() > 0.3 && this.skill > 0.4; }
+
+  knowsNades() { const d = BotBrain.load(); return d.nadeSeen >= 3 && (Math.abs(d.nadeEsc) > 0.4 || Math.abs(d.nadeBack - 0.5) > 0.25); }
+
+  // your dash just started: which way, seen from it? If it called it, it gets an easy shot where you land.
+  noteDash(p) {
+    const len = Math.hypot(this.x - p.x, this.y - p.y) || 1, nx = (this.x - p.x) / len, ny = (this.y - p.y) / len;
+    const fwd = p.dashX * nx + p.dashY * ny, lat = -p.dashX * ny + p.dashY * nx;
+    const k = Math.abs(fwd) > Math.abs(lat) ? (fwd > 0 ? 'f' : 'b') : (lat > 0 ? 'l' : 'r');
+    const guess = BotBrain.favoriteDash();
+    const t = BotBrain.load().dashDir;
+    t[k] = Math.min(200, (t[k] || 0) + 1);
+    if (guess === k && this.skill > 0.4 && BotBrain.confidence() > 0.3) {
+      this.dashRead = 0.6;
+      if (this.reloadT <= 0) this.fireT = Math.min(this.fireT, 0.15 + CONFIG.DASH.time);
+      this.say('readDashDir');
+    }
+  }
+
+  // you came back in the fight
+  onYouBack(game, p) {
+    const t = game.time, d = BotBrain.load(), from = this.roomOf(p) || 'START';
+    if (this.tiltWatch) this.tiltWatch.back = t;
+    this.routeWatch = { t, from };
+    const sure = BotBrain.confidence() > 0.3 && this.skill > 0.4;
+    // you rush in angry after it gets you: it hides and waits for you
+    if (sure && this.tiltWatch && d.tilt > 0.55) {
+      const c = this.cover(p) || (!Level.hasLOS(p.x, p.y, this.x, this.y) ? { x: this.x, y: this.y, kind: 'cover' } : null); // or right where it is, if you cannot see it
+      if (c) { this.ambushT = 7; this.ambushSpot = c; this.say('readTilt'); return; }
+    }
+    // it knows where you go from here: it waits on the way
+    const fav = sure && BotBrain.favorite('after', from + '>');
+    if (fav) {
+      const r = Level.layout.rooms.find(x => x.name === fav.split('>')[1]);
+      if (r) { this.routeGoal = { x: r.x + r.w / 2, y: r.y + r.h / 2, kind: 'route', until: t + 10 }; this.say('readRespawn'); }
+    }
+  }
+
+  // ahead and you play safe: push. Behind and you rush: wait. (null = nothing special)
+  leadPlan() {
+    const d = BotBrain.load(), lead = Duel.me - Duel.them;
+    if (BotBrain.confidence() < 0.3 || this.skill < 0.4) return null;
+    if (lead > 0 && d.aggAhead < 0.25) { this.say('readLead'); return 'push'; }
+    if (lead < 0 && d.aggBehind > 0.5) { this.say('readBehind'); return 'wait'; }
+    return null;
+  }
+
+  // the pickup you take most on this map: it grabs it first, or waits next to it
+  campSpot(game) {
+    if (this.skill < 0.45 || BotBrain.confidence() < 0.3) return null;
+    if (this.camp) return this.camp;
+    const fav = BotBrain.favorite('picks', '', 4, 0.25);
+    const spot = fav != null && Level.pickupSpots[+fav];
+    if (!spot || Math.random() < 0.5) return null;
+    this.camp = { x: spot.x, y: spot.y, kind: 'camp', until: game.time + 12 };
+    this.say('readPickup');
+    return this.camp;
+  }
+
   // it counts your bullets: you shoot until empty, and there are only a few left
   almostEmpty(game) {
     const ws = game.weapons, d = BotBrain.load();
@@ -915,6 +1137,7 @@ class DuelBot extends Rival {
   // GLITCH destroyed you
   onScore() {
     BotBrain.noteMap('them');
+    this.tiltWatch = { back: -1 }; // do you rush in when you come back?
     Bot.taunt('scored');
     this.rescore();
   }
