@@ -52,6 +52,7 @@ class Robot {
   update(dt, game) {
     this.animTime += dt;
     this.flash = Math.max(0, this.flash - dt);
+    if (this.held > 0 && this.alive) { this.held -= dt; return; } // in your metal hand (js/melee.js): can't move or attack
 
     if (this.state === 'spawning') {
       this.timer -= dt;

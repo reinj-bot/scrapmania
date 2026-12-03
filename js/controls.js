@@ -13,6 +13,7 @@ const ACTIONS = [
   { id: 'grenade', label: 'GRENADE', key: 'KeyG' },
   { id: 'dash', label: 'DASH', key: 'ShiftLeft' },
   { id: 'use', label: 'USE SWITCH', key: 'KeyE' },
+  { id: 'melee', label: 'PUNCH / CHOKE', key: 'KeyF' },
   { id: 'ping', label: 'PING (CO-OP)', key: 'KeyQ' },
   { id: 'share', label: 'SHARE (CO-OP)', key: 'KeyB' },
   { id: 'gun1', label: 'WEAPON SLOT 1', key: 'Digit1', extra: ['Numpad1'] },
@@ -26,7 +27,7 @@ const ACTIONS = [
 ];
 
 // Standard controller layout (Xbox names; PlayStation works the same way).
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, RS: 11 }; // RS = pressing the right stick in
 
 const Controls = {
   keys: {},        // action id -> key code (from settings)

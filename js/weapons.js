@@ -17,6 +17,7 @@ class WeaponSystem {
     this.levels = WEAPONS.map(() => ({ dmg: 0, mag: 0, reload: 0 })); // upgrade chips
     this.current = this.slots[0];
     this.floorPrompt = null;
+    Melee.reset();
     this.cooldown = 0;
     this.reloadTimer = 0;
     this.switchTimer = 0;
@@ -52,6 +53,7 @@ class WeaponSystem {
     this.throwAnim = Math.max(0, this.throwAnim - dt);
     const turn = -Input.mouseDX * 0.12 - Controls.pad.lookX * 7;
     this.lagX += (Math.max(-14, Math.min(14, turn)) - this.lagX) * Math.min(1, dt * 9);
+    if (Melee.update(dt, this.game, this)) { this.scoped = false; return; } // the metal arm is out (js/melee.js)
 
     // number keys pick a hotbar slot (an empty slot does nothing); wheel / bumpers go round the hotbar
     const sharing = this.game.coop && (CoopTeam.shareT > 0 || CoopTeam.eatT > 0); // the number keys pick what to share
@@ -333,13 +335,17 @@ class WeaponSystem {
     }
     if (this.switching) lower = (1 - Math.abs(this.switchTimer - 0.18) / 0.18) * 70;
     if (this.throwAnim > 0) lower = Math.max(lower, Math.sin(this.throwAnim / 0.35 * Math.PI) * 26);
+    lower = Math.max(lower, Melee.gunDrop());
     const x = Math.round(W / 2 - img.width / 2 + 12 * CONFIG.GUN_SCALE + bx + this.lagX);
     const y = Math.round(VH - img.height + 6 + by + lower + this.recoil);
-    if (!tilt) { ctx.drawImage(img, x, y); this.sparkle(ctx, img, x, y); return; }
-    ctx.save();
-    ctx.translate(x + img.width / 2, y + img.height);
-    ctx.rotate(-tilt);
-    ctx.drawImage(img, -img.width / 2, -img.height);
-    ctx.restore();
+    if (!tilt) { ctx.drawImage(img, x, y); this.sparkle(ctx, img, x, y); }
+    else {
+      ctx.save();
+      ctx.translate(x + img.width / 2, y + img.height);
+      ctx.rotate(-tilt);
+      ctx.drawImage(img, -img.width / 2, -img.height);
+      ctx.restore();
+    }
+    Melee.draw(ctx, shade);
   }
 }

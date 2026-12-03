@@ -287,6 +287,14 @@ const Sound = {
       case 'boss_charge':
         T(0.6, { type: 'sawtooth', freq: 80, freqEnd: 320, gain: 0.2 });
         break;
+      case 'punch': // a heavy metal thud
+        N(0.14, { type: 'lowpass', freq: 1200, freqEnd: 180, gain: 0.9 });
+        T(0.14, { type: 'sine', freq: 110, freqEnd: 40, gain: 0.6 });
+        break;
+      case 'crunch': // crushed metal
+        N(0.22, { type: 'bandpass', freq: 2400, freqEnd: 500, q: 1.2, gain: 0.6 });
+        N(0.12, { type: 'lowpass', freq: 800, gain: 0.5 }, 0.06);
+        break;
       case 'stomp':
         N(0.7, { freq: 400, freqEnd: 40, gain: 1.2 });
         T(0.5, { type: 'sine', freq: 60, freqEnd: 25, gain: 1 });
