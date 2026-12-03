@@ -1321,29 +1321,35 @@ const Art = {
       }
       r(1, 9, 1, 1, '#ffffff'); r(22, 9, 1, 1, '#ffffff'); r(3, 11, 1, 6, '#e0faff'); r(20, 11, 1, 6, '#e0faff');
     }
-    if (acc === 5) { r(4, 12, 16, 19, '#8a1a1a'); r(4, 12, 16, 1, '#b02a2a'); }
-    if (acc === 6) {
-      r(1, 13, 3, 9, '#7a7f88'); r(20, 13, 3, 9, '#7a7f88'); r(1, 13, 3, 1, '#b0b4ba'); r(20, 13, 3, 1, '#b0b4ba');
-      r(1, 22, 3, 2, '#ff9a20'); r(20, 22, 3, 2, '#ff9a20'); r(2, 24, 1, 1, '#ffe060'); r(21, 24, 1, 1, '#ffe060');
+    if (acc === 5) { r(3, 12, 18, 19, '#8a1a1a'); r(3, 12, 18, 1, '#b02a2a'); }
+    if (acc === 6) { // jetpack: the tanks stick up over his shoulders, the flames come out under his arms
+      r(3, 6, 3, 6, '#7a7f88'); r(18, 6, 3, 6, '#7a7f88'); r(3, 6, 3, 1, '#b0b4ba'); r(18, 6, 3, 1, '#b0b4ba');
+      r(0, 23, 2, 2, '#ff9a20'); r(22, 23, 2, 2, '#ff9a20'); r(0, 25, 1, 1, '#ffe060'); r(23, 25, 1, 1, '#ffe060');
     }
 
+    // Built strong but still human: broad shoulders and chest narrowing to the waist (a V shape),
+    // thick arms with round shoulders, sturdy legs. Not a bodybuilder.
     // legs: his right leg in suit trousers, his left leg is a machine with a glowing knee
-    r(7, 23, 4, 7, dark); r(7, 23, 1, 7, suit); r(6, 30, 5, 2, '#0c0c0e'); // (the game maker's design: black boot)
-    r(13, 23, 4, 7, metal); r(13, 23, 1, 7, metalLight); r(13, 26, 4, 1, metalDark); r(14, 26, 2, 1, visor);
-    r(16, 24, 1, 2, metalDark); r(13, 30, 5, 2, metalDark); r(13, 30, 5, 1, metal);
+    r(6, 23, 5, 7, dark); r(6, 23, 1, 7, suit); r(9, 24, 1, 3, suit); r(5, 30, 6, 2, '#0c0c0e'); // (the game maker's design: black boot)
+    r(13, 23, 5, 7, metal); r(13, 23, 1, 7, metalLight); r(13, 26, 5, 1, metalDark); r(14, 26, 2, 1, visor);
+    r(17, 24, 1, 2, metalDark); r(13, 30, 6, 2, metalDark); r(13, 30, 6, 1, metal);
 
-    // torso: his right half is machine (ribs, a power core), his left half is the suit
-    r(12, 12, 6, 9, suit); r(12, 12, 6, 1, light); r(15, 14, 1, 5, dark); r(12, 19, 6, 1, dark);
-    r(6, 12, 6, 9, metal); r(6, 12, 6, 1, metalLight); r(11, 12, 1, 9, metalDark);
-    r(7, 14, 4, 1, metalDark); r(7, 18, 4, 1, metalDark);
-    r(7, 15, 3, 3, black); r(8, 15, 1, 3, visor); r(7, 16, 3, 1, visor); r(8, 16, 1, 1, this.shadeHex(visor, 0.55)); // dark heart of the core
-    r(6, 21, 12, 2, '#2a2a2a'); r(11, 21, 2, 2, '#c0a040');
+    // torso: his right half is machine (armor plates, a power core), his left half is the suit
+    r(12, 12, 7, 5, suit); r(12, 17, 5, 4, suit); r(12, 12, 7, 1, light);
+    r(13, 13, 4, 1, light); r(13, 16, 5, 1, dark);                       // chest muscle and the shadow under it
+    r(13, 18, 1, 1, dark); r(15, 18, 1, 1, dark); r(13, 20, 3, 1, dark); // a hint of stomach muscles
+    r(5, 12, 7, 5, metal); r(7, 17, 5, 4, metal); r(5, 12, 7, 1, metalLight); r(11, 12, 1, 9, metalDark);
+    r(6, 16, 5, 1, metalDark); r(8, 18, 3, 1, metalDark);                 // chest plate edge and a rib plate
+    r(7, 13, 3, 3, black); r(8, 13, 1, 3, visor); r(7, 14, 3, 1, visor); r(8, 14, 1, 1, this.shadeHex(visor, 0.55)); // dark heart of the core
+    r(6, 11, 4, 1, metal); r(15, 11, 4, 1, suit);                         // thick neck muscles running into the shoulders
+    r(7, 21, 10, 2, '#2a2a2a'); r(11, 21, 2, 2, '#c0a040');
 
-    // arms in suit sleeves (a metal shoulder cap on the machine side), bare hands
-    r(3, 12, 3, 9, suit); r(3, 14, 3, 1, light); r(3, 17, 3, 1, dark); r(3, 12, 3, 2, metal); r(3, 12, 3, 1, metalLight);
-    r(18, 12, 3, 9, suit); r(18, 12, 3, 1, light); r(18, 17, 3, 1, dark);
-    r(3, 21, 3, 2, skin); r(3, 22, 3, 1, skinDark);
-    r(18, 21, 1, 2, metalLight); r(19, 21, 1, 2, metal); r(20, 21, 1, 2, metalDark); r(19, 22, 1, 1, visor); // a robot hand (the game maker's design)
+    // thick arms in suit sleeves (a metal shoulder cap on the machine side), bare hand and robot hand
+    r(1, 12, 4, 9, suit); r(1, 13, 1, 8, dark); r(3, 14, 1, 2, light); r(1, 17, 4, 1, dark);
+    r(2, 11, 3, 1, metal); r(1, 12, 4, 2, metal); r(2, 11, 2, 1, metalLight); r(1, 13, 4, 1, metalDark);
+    r(19, 12, 4, 9, suit); r(19, 11, 3, 1, suit); r(19, 12, 3, 1, light); r(22, 13, 1, 8, dark); r(20, 14, 1, 2, light); r(19, 17, 4, 1, dark);
+    r(1, 21, 4, 2, skin); r(1, 22, 4, 1, skinDark);
+    r(19, 21, 1, 2, metalLight); r(20, 21, 1, 2, metal); r(21, 21, 2, 2, metalDark); r(20, 22, 1, 1, visor); // a robot hand (the game maker's design)
 
     // head
     if (helmet === 4) {
@@ -1382,7 +1388,7 @@ const Art = {
 
     // accessories (the antenna sticks out of the metal side of the head)
     if (acc === 1) { r(8, 0, 1, 2, '#b0b4ba'); r(8, 0, 1, 1, '#ff3030'); }
-    if (acc === 2) { r(2, 11, 5, 3, '#b8bcc4'); r(17, 11, 5, 3, '#b8bcc4'); r(2, 11, 5, 1, '#e0e4ea'); r(17, 11, 5, 1, '#e0e4ea'); }
+    if (acc === 2) { r(1, 10, 5, 3, '#b8bcc4'); r(18, 10, 5, 3, '#b8bcc4'); r(1, 10, 5, 1, '#e0e4ea'); r(18, 10, 5, 1, '#e0e4ea'); }
     if (acc === 3) { r(7, 11, 10, 2, '#c02828'); r(15, 13, 2, 5, '#c02828'); r(15, 17, 2, 1, '#801818'); }
     if (acc === 7) { r(14, 14, 1, 3, '#c02030'); r(16, 14, 1, 3, '#2050c0'); r(14, 17, 1, 1, '#ffd040'); r(16, 17, 1, 1, '#ffd040'); } // medals
     if (acc === 4) { for (let i = 0; i < 9; i++) { r(7 + i, 13 + i, 2, 1, '#6a4a20'); if (i % 2 === 0) r(8 + i, 12 + i, 1, 1, '#d0b040'); } }
