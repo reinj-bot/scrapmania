@@ -822,8 +822,8 @@ class DuelBot extends Rival {
     const p = game.player;
     if (source !== 'glitch') {
       BotBrain.noteHit(Math.hypot(p.x - this.x, p.y - this.y), source, d);
-      if (this.hitShot !== this.shots) { this.hitShot = this.shots; this.hits++; if (!explosive && source !== 'punch' && source !== 'choke') BotBrain.noteSide(this.side, true); } // one hit per shot (shotgun pellets count once)
-      if (source === 'punch' || source === 'choke') { BotBrain.learn('melee', 1, 0.2); this.punched = true; }
+      if (this.hitShot !== this.shots) { this.hitShot = this.shots; this.hits++; if (!explosive && source !== 'punch' && source !== 'choke' && source !== 'throw') BotBrain.noteSide(this.side, true); } // one hit per shot (shotgun pellets count once)
+      if (source === 'punch' || source === 'choke' || source === 'throw') { BotBrain.learn('melee', 1, 0.2); this.punched = true; }
       BotBrain.noteSpot(this.roomOf(p), d);
     }
     if (game.settings.damageNumbers) Effects.damageNumber(this, d);

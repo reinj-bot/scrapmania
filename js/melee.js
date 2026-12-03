@@ -4,10 +4,13 @@
 //   pilots: you grab them by the neck and CHOKE them. They hang in your hand for 1.5 seconds (they can't
 //   move or attack, and walking or dashing drags them along), then get crushed for 2.5x a punch.
 //   The grip goes around a Shield Bot's shield. An online pilot's game is told where to put them.
+//   LEFT CLICK while choking THROWS them where you look: they fly until they hit a robot or a wall,
+//   and both the thrown one and the one it hits take damage.
 // - Everything bigger: a PUNCH that knocks them back.
 // No ammo, but a 1 second wait between moves, and no shooting while the arm is out.
 
-const MELEE = { RANGE: 1.6, CONE: 0.75, COOLDOWN: 1.0, PUNCH: 35, CHOKE_BONUS: 2.5, PUNCH_TIME: 0.32, PUNCH_HIT: 0.1, CHOKE_TIME: 1.5, CHOKE_LET_GO: 2.8, GRAB_SEND: 0.05, WHIFF_COOLDOWN: 0.5 };
+const MELEE = { RANGE: 1.6, CONE: 0.75, COOLDOWN: 1.0, PUNCH: 35, CHOKE_BONUS: 2.5, PUNCH_TIME: 0.32, PUNCH_HIT: 0.1, CHOKE_TIME: 1.5, CHOKE_LET_GO: 2.8, GRAB_SEND: 0.05, WHIFF_COOLDOWN: 0.5,
+  THROW_SPEED: 14, THROW_TIME: 0.6, THROW_DAMAGE: 60 };
 
 const Melee = {
   t: 0,          // time left in the move
@@ -16,8 +19,9 @@ const Melee = {
   hit: false,    // the punch landed (or missed) already
   cd: 0,
   sendT: 0,
+  thrown: [],    // robots flying through the air: { r, vx, vy, t }
 
-  reset() { this.t = 0; this.kind = null; this.target = null; this.cd = 0; },
+  reset() { this.t = 0; this.kind = null; this.target = null; this.cd = 0; this.thrown = []; },
 
   get busy() { return this.t > 0; },
 
@@ -47,6 +51,7 @@ const Melee = {
   // WeaponSystem.update calls this first. Returns true while the arm is out (no shooting then).
   update(dt, game, ws) {
     this.cd -= dt;
+    if (this.thrown.length) this.fly(dt, game);
     if (this.t > 0) { this.tick(dt, game); return this.t > 0; }
     const pressed = Controls.pressed('melee') || Controls.padPressed(PAD.RS);
     if (!pressed || this.cd > 0 || ws.switching || ws.throwAnim > 0 || !game.player.alive) return false;
@@ -75,6 +80,7 @@ const Melee = {
     if (this.kind === 'choke') {
       if (!r || !r.alive) { this.t = Math.min(this.t, 0.1); return; }
       r.held = Math.max(r.held || 0, 0.05);
+      if (Input.mouseClicked || Controls.padPressed(PAD.RT)) { this.throwIt(game, r); return; }
       this.drag(dt, game, r);
       if (Math.random() < dt * 25) Effects.sparks(r.x, r.y, r.def.height * 0.7, 2);
       if (this.t <= 0) {
@@ -111,6 +117,56 @@ const Melee = {
       this.sendT -= dt;
       if (this.sendT <= 0) { this.sendT = MELEE.GRAB_SEND; Net.send({ t: 'grab', x: +r.x.toFixed(2), y: +r.y.toFixed(2) }); }
     }
+  },
+
+  // let go with a swing: it flies off the way you look
+  throwIt(game, r) {
+    const p = game.player;
+    this.kind = 'punch'; this.t = MELEE.PUNCH_TIME; this.hit = true; // the arm swings out (no punch on top)
+    this.target = null;
+    Sound.play('dash', 0.5);
+    game.shake(0.12);
+    if (r instanceof RemoteRobot) { this.impact(game, r, null); return; } // a co-op guest can't move the host's robots
+    const vx = Math.cos(p.angle) * MELEE.THROW_SPEED, vy = Math.sin(p.angle) * MELEE.THROW_SPEED;
+    r.held = MELEE.THROW_TIME + 0.4; // helpless while flying, and a moment after
+    this.thrown.push({ r, vx, vy, t: MELEE.THROW_TIME });
+  },
+
+  fly(dt, game) {
+    for (const f of this.thrown) {
+      const r = f.r, rad = (r.def && r.def.radius) || 0.3;
+      f.t -= dt;
+      if (!r.alive) { f.t = 0; continue; }
+      const ox = r.x, oy = r.y, sx = f.vx * dt, sy = f.vy * dt;
+      Level.move(r, sx, sy, rad);
+      r.knockX = 0; r.knockY = 0;
+      if (r.tx !== undefined) { r.tx = r.x; r.ty = r.y; }
+      if (Math.random() < 0.7) Effects.sparks(r.x, r.y, r.def.height * 0.5, 1);
+      // an online pilot flies on their screen too
+      if (r.type === 'rival' && !Duel.bot && game.mode === 'duel') Net.send({ t: 'grab', x: +r.x.toFixed(2), y: +r.y.toFixed(2) });
+      // it hit a robot on the way
+      const hit = game.robots.find(o => o !== r && o.alive && o.targetable &&
+        Math.hypot(o.x - r.x, o.y - r.y) < rad + ((o.def && o.def.radius) || 0.3));
+      if (hit) { this.impact(game, r, hit); f.t = 0; continue; }
+      // it hit a wall (it moved much less than it should have)
+      if (Math.hypot(r.x - ox, r.y - oy) < Math.hypot(sx, sy) * 0.5) { this.impact(game, r, null); f.t = 0; continue; }
+      if (f.t <= 0) r.held = 0.4; // landed on the floor without hitting anything: no damage
+    }
+    this.thrown = this.thrown.filter(f => f.t > 0);
+  },
+
+  // the thrown robot slams into another robot (other) or a wall (other = null): both take the damage
+  impact(game, r, other) {
+    const d = MELEE.THROW_DAMAGE;
+    const p = game.player, len = Math.hypot(r.x - p.x, r.y - p.y) || 1, dx = (r.x - p.x) / len, dy = (r.y - p.y) / len;
+    r.held = 0.4;
+    r.hurt(d, dx * 0.4, dy * 0.4, game, false, 'throw');
+    if (other) other.hurt(d, dx * 1.2, dy * 1.2, game, false, 'throw');
+    game.playAt('crunch', r.x, r.y, 1);
+    Effects.sparks(r.x, r.y, r.def.height * 0.5, 16);
+    game.shake(0.22);
+    game.hitMarker = 0.15;
+    game.hitStop = Math.max(game.hitStop || 0, 0.06);
   },
 
   strike(game, r, amount, source) {

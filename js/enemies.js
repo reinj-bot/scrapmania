@@ -473,7 +473,7 @@ class Robot {
     if (this.state === 'spawning') this.state = 'active';
     this.lastExplosive = explosive; // a Splitter destroyed by an explosion doesn't split
     if (this.charge && this.charge.stun) amount *= WardenMoves.STUN_DAMAGE; // the dizzy Warden takes extra damage
-    if (this.def.shield && !explosive && source !== 'choke' && this.windup <= 0 && this.shieldDown <= 0) {
+    if (this.def.shield && !explosive && source !== 'choke' && source !== 'throw' && this.windup <= 0 && this.shieldDown <= 0) {
       amount *= this.def.shield;
       game.playAt('shield_ping', this.x, this.y, 0.6, 0.06);
       Effects.burst(this.x - dirX * 0.35, this.y - dirY * 0.35, 0.5, { count: 4, colors: ['#60e0ff', '#ffffff'], speed: 1.5, up: 1, size: 0.03, life: 0.25 });
