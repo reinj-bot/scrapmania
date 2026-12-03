@@ -1300,6 +1300,11 @@ const Art = {
   },
 
   // ---------- player avatar ----------
+  // The pilot is drawn on a 24x32 grid, then made 20% taller (24x38): these rows of the body are
+  // drawn 2 pixels high (neck, chest, stomach and 3 leg rows). The head keeps its size.
+  AVATAR_W: 24, AVATAR_H: 38, AVATAR_TALL: [11, 15, 19, 24, 27, 29],
+  avatarY(y) { let n = y; for (const t of this.AVATAR_TALL) if (t < y) n++; return n; },
+
   // A human pilot who is part machine: the upper half of his RIGHT face, his RIGHT side of the
   // torso and his LEFT leg are metal. He faces the viewer, so his right side is on the LEFT of
   // the picture (x < 12). 'visor' is the color of the machine eye. 24x32 pixels.
@@ -1311,7 +1316,8 @@ const Art = {
     const metal = '#8a9098', metalDark = '#4a4f58', metalLight = '#c4cad2', black = '#16181c';
     const pick = (k, fallback) => (AVATAR_OPTIONS[k][av[k] || 0] || {}).color || fallback;
     const skin = pick('skin', '#d8a07a'), skinDark = this.shadeHex(skin, 0.8), hair = pick('hair', '#3a2a1c'), iris = pick('eyes', '#2a1a10');
-    const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(ox + x, oy + y, w, h); };
+    const Y = y => this.avatarY(y);
+    const r = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(ox + x, oy + Y(y), w, Y(y + h) - Y(y)); };
     const helmet = av.helmet, acc = av.accessory;
 
     // things worn on the back go behind everything
@@ -1396,7 +1402,7 @@ const Art = {
 
   avatarCanvas(av) {
     const c = document.createElement('canvas');
-    c.width = 24; c.height = 32;
+    c.width = this.AVATAR_W; c.height = this.AVATAR_H;
     this.drawAvatar(c.getContext('2d'), av);
     return c;
   },

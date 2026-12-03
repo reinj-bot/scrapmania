@@ -60,7 +60,7 @@ class Rival extends Robot {
     const img = (da > 1.9 ? Duel.rivalBack : Duel.rivalSprite) || Art.sprites.basic.walk0;
     // a little hop with each step while walking
     const bob = this.moving > 0 ? Math.abs(Math.sin(this.animTime * 10)) * 0.05 : 0;
-    return { x: this.x, y: this.y, z: bob, h: 0.95, sprite: img, flash: this.flash > 0 ? 0.75 : 0 };
+    return { x: this.x, y: this.y, z: bob, h: img === Duel.rivalSprite || img === Duel.rivalBack ? 1.13 : 0.95, sprite: img, flash: this.flash > 0 ? 0.75 : 0 };
   }
 }
 

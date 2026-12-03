@@ -269,7 +269,7 @@ const Menu = {
   drawAvatar() {
     for (const id of ['avatar-preview', 'avatar-big']) {
       const ctx = this.$(id).getContext('2d');
-      ctx.clearRect(0, 0, 32, 32);
+      ctx.clearRect(0, 0, Art.AVATAR_W, Art.AVATAR_H);
       Art.drawAvatar(ctx, this.game.settings.avatar);
     }
     this.$('pilot-name').textContent = this.game.settings.username;

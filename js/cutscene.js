@@ -399,11 +399,12 @@ const CUTSCENES = {
       m.clearRect(0, 0, 7, 11); m.clearRect(18, 0, 6, 11); m.clearRect(6, 0, 6, 8);
       d.p0 = Art.spriteFromCanvas(cA);
       d.human = document.createElement('canvas');
-      d.human.width = 24; d.human.height = 32;
+      d.human.width = cA.width; d.human.height = cA.height;
       const hm = d.human.getContext('2d');
       hm.drawImage(cA, 0, 0);
-      for (let y = 0; y < 32; y++) { // mirror: rows 0-22 right half to the left, the rest left to right
-        const top = y < 23;
+      const legs = Art.avatarY(23);
+      for (let y = 0; y < cA.height; y++) { // mirror: the upper body right half to the left, the legs left to right
+        const top = y < legs;
         hm.save(); hm.translate(24, 0); hm.scale(-1, 1);
         hm.clearRect(top ? 12 : 0, y, 12, 1);
         hm.drawImage(cA, top ? 12 : 0, y, 12, 1, top ? 12 : 0, y, 12, 1);
@@ -545,7 +546,7 @@ const CUTSCENES = {
       const cl = Math.hypot(cam.x - p.x, cam.y - p.y) || 1;
       const tox = (cam.x - p.x) / cl, toy = (cam.y - p.y) / cl;
       const rx = toy, ry = -tox;
-      const H = 0.9, faceH = H * 11 / 32;
+      const H = 0.9 * Art.AVATAR_H / 32, faceH = H * 11 / Art.AVATAR_H;
       const off = (x, y, k) => ({ x: x + tox * k, y: y + toy * k });
       const revealed = t >= this.RX;
       const list = [{ x: p.x, y: p.y, z: 0, h: H, sprite: revealed ? d.p1 : d.p0 }];
@@ -641,7 +642,7 @@ const CUTSCENES = {
         ctx.fillStyle = '#2a7a60'; ctx.fillRect(cx + ox - 4, top + 50, 8, 26);
       }
       const broke = ft >= 3, gw = 34, gx = cx - gw, gy = top + 10, gh = bot - top - 22;
-      const s = 2.6, pw = 24 * s, ph = 32 * s;
+      const s = 2.6, pw = 24 * s, ph = Art.AVATAR_H * s;
       let px = cx - pw / 2, py = gy + 8 + Math.sin(ft * 2) * 2;
       if (ft > 3.6) { // out of the pod and straight off on the mission
         const k = Math.min(1, (ft - 3.6) / 2);
@@ -718,7 +719,7 @@ const CUTSCENES = {
       for (let x = 0; x <= 72; x += 8) box(bx + x, by, 1, 52, '#16405e');
       for (let y = 0; y <= 52; y += 8) box(bx, by + y, 72, 1, '#16405e');
       ctx.globalAlpha = 0.85;
-      ctx.drawImage(d.p0.canvas, bx + 24, by + 4, 24, 32);
+      ctx.drawImage(d.p0.canvas, bx + 26, by + 3, 20, 20 * Art.AVATAR_H / 24);
       ctx.globalAlpha = 1;
       box(bx + 4, by + 42, 28, 1, '#80d0ff'); box(bx + 40, by + 42, 26, 1, '#80d0ff'); box(bx + 4, by + 46, 18, 1, '#80d0ff');
       // lamp light
@@ -727,7 +728,7 @@ const CUTSCENES = {
       box(W / 2 - 6, 14, 12, 4, '#5a4a30'); box(W / 2 - 3, 18, 6, 2, '#ffe0a0');
 
       // figure A in a frame (left)
-      const s = 2.4, pw = 24 * s, ph = 32 * s, ux = W * 0.34 - pw / 2, uy = fy - ph;
+      const s = 2.4, pw = 24 * s, ph = Art.AVATAR_H * s, ux = W * 0.34 - pw / 2, uy = fy - ph;
       box(ux - 8, uy - 8, 4, ph + 8, '#4a4f58'); box(ux + pw + 4, uy - 8, 4, ph + 8, '#4a4f58'); box(ux - 8, uy - 10, pw + 16, 4, '#4a4f58');
       box(ux - 4, uy + ph * 0.42, 8, 3, '#6a7078'); box(ux + pw - 4, uy + ph * 0.42, 8, 3, '#6a7078');
       ctx.imageSmoothingEnabled = false;
@@ -745,7 +746,7 @@ const CUTSCENES = {
       ctx.drawImage(d.human, Math.round(hx), Math.round(hy), pw, ph);
       const welding = ft > 0.4 && ft < 3.4;
       const tx = ux + pw * 0.62, ty = uy + ph * (0.2 + 0.08 * Math.sin(ft * 1.3)); // where the torch touches
-      const hand = { x: hx + 4 * s, y: hy + 21 * s };
+      const hand = { x: hx + 4 * s, y: hy + Art.avatarY(21) * s };
       const tipX = welding ? tx + 4 : hand.x - 4, tipY = welding ? ty : hand.y - 10, n = Math.ceil(Math.hypot(tipX - hand.x, tipY - hand.y));
       for (let i = 0; i <= n; i++) box(C.lerp(hand.x, tipX, i / n), C.lerp(hand.y, tipY, i / n), 2, 2, i > n - 4 ? '#c8d0d8' : '#5a616c');
       if (welding) {
