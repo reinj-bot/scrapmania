@@ -17,6 +17,10 @@
 //   you there), your favorite spots on each map (it's ready when you show up there), whether you throw a
 //   grenade around a corner (it stops following you there), whether you chase it when it's hurt (it waits
 //   around a corner for you instead), and whether you use the metal arm (it stays out of reach).
+// - YOUR GUNS (BOT_COUNTERS): it sees the gun in your hands and remembers which guns you fight with most.
+//   It fights each one its own way (shotgun: keeps its distance; sniper: side-steps all the time and
+//   dashes when you scope in; rockets: gets in your face...), better the more it has seen that gun,
+//   and picks its own two guns to beat your favorite one.
 
 const BOT_LEVELS = {
   learn:  { label: 'LEARNS' },          // skill from the saved profile
@@ -60,6 +64,20 @@ const BOT_TAUNTS = {
   lost: ['IMPOSSIBLE... RECALIBRATING FOR NEXT TIME.', 'YOU WIN THIS ONE. I AM LEARNING.'],
 };
 
+// How GLITCH fights each of your guns. min/max: the distance it keeps; jukes: how often it changes
+// side-step direction (2 = twice as often); dodge: extra chance to dash out of your projectiles;
+// pick: its own two guns against it; line: what it says when it sees you holding it.
+const BOT_COUNTERS = {
+  shotgun:   { min: 7, jukes: 1.2, pick: ['ar', 'sniper'], line: 'SHOTGUN AGAIN? I WILL STAY RIGHT OVER HERE.' },
+  flamer:    { min: 6, jukes: 1.2, pick: ['ar', 'sniper'], line: 'A FLAMETHROWER ONLY WORKS UP CLOSE. I KNOW.' },
+  smg:       { min: 8, jukes: 1.3, pick: ['ar', 'sniper'], line: 'SMG FAN? I WILL KEEP MY DISTANCE.' },
+  sniper:    { jukes: 3, scopeDash: true, pick: ['smg', 'shotgun'], line: 'SNIPER? GOOD LUCK HITTING A MOVING TARGET.' },
+  ar:        { jukes: 1.6, pick: ['shotgun', 'smg'], line: 'ASSAULT RIFLE? LET\'S SEE WHO AIMS BETTER.' },
+  rocket:    { max: 2.8, jukes: 1.5, dodge: 0.25, pick: ['shotgun', 'smg'], line: 'ROCKETS? YOU WON\'T FIRE ONE AT YOUR OWN FEET.' },
+  plasmagun: { jukes: 1.3, dodge: 0.3, pick: ['ar', 'sniper'], line: 'PLASMA IS SLOW. I CAN SEE IT COMING.' },
+  tesla:     { jukes: 1.3, dodge: 0.3, pick: ['ar', 'sniper'], line: 'THAT LIGHTNING BALL IS SLOW. I SEE IT.' },
+};
+
 // What GLITCH remembers about you between games (saved in the browser).
 const BotBrain = {
   KEY: 'scrapProtocol.glitch.v1',
@@ -92,6 +110,8 @@ const BotBrain = {
       chase: ok(d.chase) ? d.chase : 0.4,                 // how often you chase it when it's hurt and backs off
       melee: ok(d.melee) ? d.melee : 0.1,                 // how often you punch or choke it up close
       spots: d.spots && typeof d.spots === 'object' ? d.spots : {}, // per map: the rooms you fight it from
+      held: d.held && typeof d.held === 'object' ? d.held : {},     // seconds you fought it with each gun
+      scopeTime: ok(d.scopeTime) ? d.scopeTime : 0.8,               // how long you aim the scope before the shot
     };
     return this.data;
   },
@@ -132,6 +152,14 @@ const BotBrain = {
     d[key] += (value - d[key]) * rate;
     d.reads = Math.min(200, d.reads + 1);
   },
+  // the gun you fight it with most (or null), and how well it knows a gun (0..1)
+  favoriteHeld() {
+    let best = null, n = 20;
+    for (const [k, v] of Object.entries(this.load().held)) if (v > n && BOT_COUNTERS[k]) { n = v; best = k; }
+    return best;
+  },
+  knows(gun) { return Math.min(1, (this.load().held[gun] || 0) / 60); },
+
   // the room you fight it from most on this map (or null)
   favoriteSpot() {
     const s = this.load().spots[Level.mapId];
@@ -168,6 +196,7 @@ const BotBrain = {
     d.dist = d.dist.map(v => Math.max(0.5, v * 0.85));
     d.reads = Math.min(d.reads, 120); // stays sure, but keeps re-checking
     for (const m of Object.keys(d.spots)) for (const r of Object.keys(d.spots[m])) d.spots[m][r] *= 0.9;
+    for (const k of Object.keys(d.held)) d.held[k] *= 0.9;
     for (const k of Object.keys(d.guns)) d.guns[k] *= 0.85;
     this.save();
     Bot.taunt(result === 'win' ? 'lost' : 'won', true);
@@ -224,10 +253,11 @@ const BotPath = {
 // helpers the duel calls
 const Bot = {
   lastTaunt: -99,
-  taunt(kind, always = false) {
+  taunt(kind, always = false, text = null) {
     const g = Game;
     if (!always && (g.time - this.lastTaunt < 5 || Math.random() < 0.4)) return;
     this.lastTaunt = g.time;
+    if (text) { g.message('GLITCH: ' + text, '#ff3cc8'); return; }
     const list = BOT_TAUNTS[kind];
     g.message('GLITCH: ' + list[(Math.random() * list.length) | 0], '#ff3cc8');
   },
@@ -239,6 +269,12 @@ class DuelBot extends Rival {
     // two guns, like you: two different starting guns at random
     const base = WEAPONS.slice(0, BASE_WEAPONS).map(w => w.id).sort(() => Math.random() - 0.5);
     this.guns = new Set(base.slice(0, 2));
+    // it knows your favorite gun: it brings the two guns that beat it
+    const fav = BotBrain.favoriteHeld();
+    if (fav && BotBrain.baseSkill() > 0.35 && BotBrain.knows(fav) > 0.5) {
+      this.guns = new Set(BOT_COUNTERS[fav].pick);
+      this.counterFav = fav;
+    }
     this.rockets = this.guns.has('rocket') ? 4 : 0;
     this.grenades = CONFIG.GRENADE.start;
     this.adj = 0;               // in-match skill shift (it gets better while you're ahead)
@@ -258,6 +294,7 @@ class DuelBot extends Rival {
     this.punishT = 0;           // you just dashed: your dash is recharging
     this.preDashAt = -1;        // planned dash just before you start shooting
     this.wasReloading = false;
+    this.scopedAt = -1; this.scopeDashAt = -1;
     // hidden habits
     this.lowSince = -1;         // you dropped low on health at this time (did you go for a medkit?)
     this.hpWas = 100;
@@ -334,11 +371,14 @@ class DuelBot extends Rival {
         // while you're shooting at it, it jukes more often (more if you aim well)
         const underFire = game.time - this.lastShotAt < 0.25;
         if (underFire && this.strafeT > 0.3 && Math.random() < dt * (2 + 4 * BotBrain.load().accuracy) * s) this.strafeT = 0;
-        if (this.strafeT <= 0) { this.side = -this.side; this.strafeT = 0.3 + Math.random() * (1.2 - s * 0.7); }
+        const cn = this.counter(game);
+        if (this.strafeT <= 0) { this.side = -this.side; this.strafeT = (0.3 + Math.random() * (1.2 - s * 0.7)) / (cn ? 1 + (cn.jukes - 1) * cn.k : 1); }
         const nx = dx / dist, ny = dy / dist;
         let want = this.hp < 35 ? 9 : s > 0.3 ? BOT_DIST[BotBrain.favoriteRange()] : 5;
         if (game.weapons.reloading && this.hp > 40 && s > 0.35) want = 2.4; // you're reloading: it rushes you
         else if (this.almostEmpty(game) && this.hp > 40 && s > 0.45) want = 3; // it counted your bullets: you're about to run dry
+        else if (cn && cn.min) want = Math.max(want, cn.min * cn.k + want * (1 - cn.k));   // your gun is deadly up close: it stays back
+        else if (cn && cn.max) want = Math.min(want, cn.max * cn.k + want * (1 - cn.k));   // your gun is bad up close: it moves in
         if (BotBrain.load().melee > 0.3 && BotBrain.confidence() > 0.3) want = Math.max(want, 2.6); // out of your arm's reach
         const toward = dist > want + 1.5 ? 1 : dist < want - 1.5 ? -0.8 : 0;
         mx = nx * toward - ny * this.side * 0.85;
@@ -491,7 +531,8 @@ class DuelBot extends Rival {
       const along = rx * ux + ry * uy, off = rx * uy - ry * ux;
       if (along <= 0 || Math.abs(off) > 1.2) continue;
       b.botSeen = true; // decide once per shot
-      if (Math.random() < 0.2 + 0.7 * s) { this.dash(off >= 0 ? uy : -uy, off >= 0 ? -ux : ux, game); return; }
+      const cn = this.counter(game);
+      if (Math.random() < 0.2 + 0.7 * s + (cn && cn.dodge ? cn.dodge * cn.k : 0)) { this.dash(off >= 0 ? uy : -uy, off >= 0 ? -ux : ux, game); return; }
     }
   }
 
@@ -698,8 +739,46 @@ class DuelBot extends Rival {
     }
   }
 
+  // ----- your guns -----
+  // how it fights the gun in your hands right now (null if nothing special); k = how well it knows it (0..1)
+  counter(game) {
+    const id = game.weapons.def.id, c = BOT_COUNTERS[id];
+    if (!c || this.skill < 0.3) return null;
+    return Object.assign({ jukes: 1 }, c, { k: Math.min(1, (0.35 + 0.65 * BotBrain.knows(id)) * (0.5 + this.skill * 0.6)) });
+  }
+
+  readGuns(game, p, sees, dist, dt) {
+    const ws = game.weapons, id = ws.def.id, d = BotBrain.load(), t = game.time;
+    if (sees && BOT_COUNTERS[id]) {
+      d.held[id] = Math.min(600, (d.held[id] || 0) + dt);
+      // the first time this match it sees you with a gun it knows well
+      if (!this.gunSaid) this.gunSaid = {};
+      if (!this.gunSaid[id] && BotBrain.knows(id) > 0.5 && this.skill > 0.4) { this.gunSaid[id] = true; Bot.taunt('x', true, BOT_COUNTERS[id].line); }
+    }
+    // the sniper scope: it learns how long you aim, and dashes just before you shoot
+    if (ws.scoped && sees && this.scopedAt < 0) {
+      this.scopedAt = t;
+      const c = this.counter(game);
+      if (c && c.scopeDash && Math.random() < 0.3 + 0.6 * c.k) this.scopeDashAt = t + Math.max(0.15, d.scopeTime - 0.15);
+    }
+    if (!ws.scoped) { this.scopedAt = -1; this.scopeDashAt = -1; }
+    if (this.scopedAt >= 0 && ws.fireAnim > 0.06 && id === 'sniper') { BotBrain.learn('scopeTime', Math.min(3, t - this.scopedAt), 0.2); this.scopedAt = t; }
+    if (this.scopeDashAt > 0 && t >= this.scopeDashAt) {
+      this.scopeDashAt = -1;
+      const a = Math.atan2(p.y - this.y, p.x - this.x) + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2;
+      this.dash(Math.cos(a), Math.sin(a), game);
+    }
+    // up close against a shotgun or flamethrower it knows: it dashes back out
+    const c = this.counter(game);
+    if (c && c.min && dist < c.min * 0.5 && sees && this.dashCd <= 0 && Math.random() < dt * 3 * c.k) {
+      const a = Math.atan2(this.y - p.y, this.x - p.x) + (Math.random() - 0.5) * 0.8;
+      this.dash(Math.cos(a), Math.sin(a), game);
+    }
+  }
+
   // ----- hidden habits -----
   readMore(game, p, sees, dist, dt) {
+    this.readGuns(game, p, sees, dist, dt);
     const t = game.time, ws = game.weapons, d = BotBrain.load();
     // your magazine when you reload: early (lots left) or dry
     if (ws.reloading && !this.wasReloadingM) {
