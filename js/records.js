@@ -38,6 +38,10 @@ const ACHIEVEMENTS = [
   { id: 'duel1', name: 'DUELIST', text: 'WIN A 1V1 DUEL', target: 1, value: t => (t.duel && t.duel.wins) || 0 },
   { id: 'duel10', name: 'GUNSLINGER', text: 'WIN 10 1V1 DUELS', target: 10, value: t => (t.duel && t.duel.wins) || 0 },
   { id: 'flawless', name: 'UNTOUCHABLE', text: 'WIN A 1V1 DUEL WITHOUT BEING DESTROYED', target: 1, value: t => (t.duel && t.duel.flawless) || 0 },
+  { id: 'coop1', name: 'BETTER TOGETHER', text: 'WIN A CO-OP MISSION', target: 1, value: t => (t.coop && t.coop.wins) || 0 },
+  { id: 'coopRevive', name: 'NOBODY LEFT BEHIND', text: 'BRING YOUR TEAMMATE BACK 10 TIMES', target: 10, value: t => (t.coop && t.coop.revives) || 0 },
+  { id: 'coopFlawless', name: 'PERFECT TEAM', text: 'WIN A CO-OP MISSION WITHOUT EITHER OF YOU GOING DOWN', target: 1, value: t => (t.coop && t.coop.flawless) || 0 },
+  { id: 'coopKills', name: 'SCRAP CREW', text: 'DESTROY 500 ROBOTS IN CO-OP', target: 500, value: t => (t.coop && t.coop.kills) || 0 },
   { id: 'win10', name: 'TOUGH NUT', text: 'DEFEAT THE WARDEN ON DIFFICULTY 10+', target: 1, value: t => t.flags.win10 ? 1 : 0, reward: 'GOLD SUIT + CARD: FLAMES' },
   { id: 'win15', name: 'HARD AS NAILS', text: 'DEFEAT THE WARDEN ON DIFFICULTY 15+', target: 1, value: t => t.flags.win15 ? 1 : 0, reward: 'BRASS GUN SKIN' },
   { id: 'win20', name: 'MACHINE BREAKER', text: 'DEFEAT THE WARDEN ON DIFFICULTY 20', target: 1, value: t => t.flags.win20 ? 1 : 0, reward: 'CROWN + ENERGY WINGS' },
@@ -143,6 +147,7 @@ const Records = {
       flags: Object.assign({}, s.flags, run.flags),
       bossMaps: Object.assign({}, s.bossMaps, run.bossMaps),
       duel: s.duel, // 1v1 duel stats (js/duel.js keeps them up to date)
+      coop: s.coop, // co-op stats (js/coopteam.js keeps them up to date)
     };
     for (const [k, n] of Object.entries(run.byType)) t.byType[k] = (t.byType[k] || 0) + n;
     for (const [k, v] of Object.entries(run.bests)) t.bests[k] = Math.max(t.bests[k] || 0, v);

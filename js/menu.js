@@ -467,7 +467,8 @@ const Menu = {
       $('duel-mode').textContent = o.mode === 'mission' ? 'CO-OP MISSION' : o.mode === 'endless' ? 'CO-OP ENDLESS' : '1V1 DUEL';
       $('duel-map').textContent = 'MAP: ' + mapName();
       $('duel-botlv').textContent = 'BOT: ' + BOT_LEVELS[o.bot].label;
-      for (const id of ['duel-win', 'duel-armor', 'duel-botlv']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
+      for (const id of ['duel-win', 'duel-armor']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
+      $('duel-bot').textContent = o.mode === 'duel' ? 'PLAY VS BOT' : 'PLAY WITH GLITCH';
       $('duel-guns').classList.add('hidden'); // everyone carries their own two guns now
       $('duel-win').textContent = 'FIRST TO ' + o.win;
       $('duel-guns').textContent = o.guns === 'all' ? 'ALL GUNS' : 'PISTOL START';
@@ -497,7 +498,7 @@ const Menu = {
     rule('duel-armor', o => { o.armor = cycle(DUEL_ARMOR, o.armor); });
     const chooseHelp = () => (Duel.opts.mode === 'duel'
       ? 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. FIRST TO ' + Duel.opts.win + ' DESTROYS WINS.'
-      : 'TEAM UP WITH A FRIEND AGAINST THE ROBOTS (' + (Duel.opts.mode === 'endless' ? 'ENDLESS' : 'MISSION') + ', ON THE HOST\'S MAP AND DIFFICULTY). IF ONE OF YOU GOES DOWN, THE OTHER CAN BRING THEM BACK.') +
+      : 'TEAM UP WITH A FRIEND AGAINST THE ROBOTS (' + (Duel.opts.mode === 'endless' ? 'ENDLESS' : 'MISSION') + ', ON THE HOST\'S MAP AND DIFFICULTY). IF ONE OF YOU GOES DOWN, THE OTHER CAN BRING THEM BACK. ' + Controls.name('ping') + ' PINGS A ROBOT OR SPOT, ' + Controls.name('share') + ' SHARES AMMO, A MEDKIT OR A GUN. ROBOTS ARE TOUGHER AND THERE ARE MORE. NO FRIEND? PLAY WITH GLITCH.') +
       ' ONE OF YOU HOSTS, THE OTHER JOINS. THE HOST PICKS WHAT YOU PLAY.' + (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
     let busy = false;
     this.duelLong = false;
@@ -916,6 +917,7 @@ const Menu = {
       if (r.unlocked.length > shown.length) extra += `<div class="unlock">+${r.unlocked.length - shown.length} MORE ACHIEVEMENTS</div>`;
     }
     this.$('over-extra').innerHTML = extra;
+    this.$('over-team').innerHTML = game.coop ? CoopTeam.html(game) : '';
     const card = this.$('over-card');
     card.className = 'calling-card ' + Cosmetics.cardClass(game);
     card.innerHTML = game.settings.username + '<span>' + Records.rank().name + '</span>';

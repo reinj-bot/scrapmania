@@ -156,6 +156,8 @@ const Duel = {
     this.rivalName = 'GLITCH';
     const s = BotArt.sprites();
     this.rivalSprite = s.front; this.rivalBack = s.back;
+    // co-op mode on this screen: GLITCH is your teammate instead (js/coopbot.js)
+    if (this.opts.mode !== 'duel') { Coop.begin('host', this.opts.mode, Game.settings.map, Game.settings.difficulty, true); return; }
     this.begin(Game.settings.map, { win: this.opts.win, guns: this.opts.guns, armor: this.opts.armor });
   },
 

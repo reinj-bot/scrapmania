@@ -106,9 +106,10 @@ const Coop = {
   ids: 0,
 
   // ---------- start / stop ----------
-  begin(role, mode, map, diff) {
+  begin(role, mode, map, diff, bot = false) {
     this.active = true;
     this.role = role;
+    this.bot = !!bot; // offline, with GLITCH as your teammate (js/coopbot.js)
     this.mode = mode === 'endless' ? 'endless' : 'mission';
     this.map = map;
     this.hostDiff = diff;
@@ -123,7 +124,9 @@ const Coop = {
     const host = this.role === 'host';
     const s = host ? Level.playerStart : this.besideStart();
     p.x = s.x; p.y = s.y;
-    this.mate = new Mate(host ? this.besideStart().x : Level.playerStart.x, host ? this.besideStart().y : Level.playerStart.y);
+    const ms = host ? this.besideStart() : Level.playerStart;
+    this.mate = this.bot ? new AllyBot(ms.x, ms.y) : new Mate(ms.x, ms.y);
+    CoopTeam.reset();
     game.allies = [this.mate];
     this.shots = []; this.fx = [];
     this.took.clear();
@@ -155,6 +158,7 @@ const Coop = {
 
   leave() {
     this.active = false;
+    this.bot = false;
     this.mate = null;
   },
 
@@ -162,7 +166,8 @@ const Coop = {
   update(dt, game) {
     const p = game.player, m = this.mate;
     if (!m) { if (!game.player.alive && !this.ending) this.end(false); return; } // your friend left while you were down
-    m.update(dt);
+    m.update(dt, game);
+    CoopTeam.update(dt, game);
     Duel.chat(dt, game);
     for (const s of this.shots) { s.x += s.vx * dt; s.y += s.vy * dt; s.t += dt; }
     // standing next to your downed friend brings them back
@@ -171,13 +176,16 @@ const Coop = {
       if (this.reviveT >= COOP.REVIVE_TIME) {
         this.reviveT = 0;
         m.downed = false;
+        if (m.revived) m.revived();
+        if (this.role === 'host') CoopTeam.res.h.revives++;
         Net.send({ t: 'rev' });
         this.say('YOU BROUGHT ' + Duel.rivalName + ' BACK!', '#60ff80');
         Sound.play('pickup_health');
       }
     } else this.reviveT = Math.max(0, this.reviveT - dt * 2);
     // both down: the host ends the game for both
-    if (this.role === 'host' && !p.alive && m.downed && !this.ending) { Net.send({ t: 'end', won: 0 }); this.end(false); return; }
+    if (this.role === 'host' && !p.alive && m.downed && !this.ending) { CoopTeam.finish(game, false); Net.send({ t: 'end', won: 0 }); this.end(false); return; }
+    if (this.bot) return; // nobody to send to
     this.sendT -= dt;
     if (this.sendT > 0) return;
     this.sendT = COOP.SEND_EVERY;
@@ -281,7 +289,8 @@ const Coop = {
     this.outbox = { snd: [], msg: [], boom: [] };
     // pickups only when they change
     for (const p of game.pickups) if (!p.nid) p.nid = ++this.ids;
-    const pk = game.pickups.filter(p => !p.taken).map(p => [p.nid, p.type, +p.x.toFixed(2), +p.y.toFixed(2), p.weapon === undefined ? -1 : p.weapon, p.ammo || 0]);
+    const pk = game.pickups.filter(p => !p.taken).map(p => [p.nid, p.type, +p.x.toFixed(2), +p.y.toFixed(2), p.weapon === undefined ? -1 : p.weapon,
+      p.type === 'weapon' ? p.ammo || 0 : p.type === 'health' ? p.amt || 0 : p.shared || 0, p.by || 0]);
     const pkText = JSON.stringify(pk);
     if (pkText !== this.lastPickups || Math.random() < 0.05) { msg.pk = pk; this.lastPickups = pkText; }
     Net.send(msg);
@@ -325,9 +334,12 @@ const Coop = {
     if (Array.isArray(m.pk)) {
       const now = game.time;
       for (const [id, t] of this.took) if (now - t > 2) this.took.delete(id);
-      game.pickups = m.pk.filter(p => !this.took.has(p[0]) && PICKUPS[p[1]]).map(([nid, type, x, y, weapon, ammo]) => {
+      game.pickups = m.pk.filter(p => !this.took.has(p[0]) && PICKUPS[p[1]]).map(([nid, type, x, y, weapon, extra, by]) => {
         const o = { nid, type, x, y, spot: -1, taken: false, life: Infinity };
-        if (type === 'weapon') { o.weapon = weapon; if (Array.isArray(ammo)) { o.ammo = ammo; o.dropped = true; } }
+        if (type === 'weapon') { o.weapon = weapon; if (Array.isArray(extra)) { o.ammo = extra; o.dropped = true; } }
+        else if (type === 'health' && extra > 0) o.amt = Math.min(PICKUPS.health.amount, extra);
+        else if (type === 'ammo' && extra) o.shared = 1;
+        if (by === 'h' || by === 'g') o.by = by;
         return o;
       });
     }
@@ -355,6 +367,7 @@ const Coop = {
       if (typeof m.a === 'number') mate.angle = m.a;
       mate.moving = m.m ? 1 : 0;
       const down = !!m.d;
+      if (down && !mate.downed && this.role === 'host') CoopTeam.res.g.downs++;
       if (down && !mate.downed) this.say(Duel.rivalName + ' IS DOWN! STAND NEXT TO THEM TO BRING THEM BACK', '#ff6040');
       mate.downed = down;
     } else if (m.t === 'w' && this.role === 'guest') {
@@ -368,10 +381,14 @@ const Coop = {
     } else if (m.t === 'dmg' && this.role === 'host') {
       const r = g.robots.find(x => x.nid === m.i);
       const d = Math.max(0, Math.min(2000, Number(m.d) || 0));
-      if (r && d) r.hurt(d, Number(m.x) || 0, Number(m.y) || 0, g, !!m.e, m.s || 'coop');
+      if (r && d) CoopTeam.mateHit(r, d, Number(m.x) || 0, Number(m.y) || 0, g, !!m.e, m.s || 'coop');
     } else if (m.t === 'drop' && this.role === 'host') {
-      const d = Duel.dropFrom(m);
+      const d = m.k ? CoopTeam.fromMessage(m) : Duel.dropFrom(m);
       if (d) g.pickups.push(d);
+    } else if (m.t === 'ping') {
+      CoopTeam.onPing(m, g);
+    } else if (m.t === 'res' && this.role === 'guest') {
+      CoopTeam.onResults(m, g);
     } else if (m.t === 'take' && this.role === 'host') {
       const p = g.pickups.find(q => q.nid === m.i);
       if (p) p.taken = true;
@@ -379,6 +396,7 @@ const Coop = {
       const d = Math.max(0, Math.min(300, Number(m.d) || 0));
       if (d) this.takeHit(d);
     } else if (m.t === 'rev') {
+      if (this.role === 'host' && !g.player.alive) CoopTeam.res.g.revives++;
       this.revive(g);
     } else if (m.t === 'pause') {
       this.paused = !!m.on;
@@ -406,10 +424,12 @@ const Coop = {
   downed() {
     const g = Game, p = g.player;
     p.alive = false; p.hp = 0;
+    if (this.role === 'host') CoopTeam.res.h.downs++;
     g.playAt('player_hurt', p.x, p.y, 1);
     g.flashScreen('#ff0000', 0.5);
     g.applyVideo(0.8);
     this.say('YOU ARE DOWN! ' + Duel.rivalName + ' CAN BRING YOU BACK', '#ff4030');
+    if (this.bot) return;
     Net.send({ t: 's', x: +p.x.toFixed(2), y: +p.y.toFixed(2), a: +p.angle.toFixed(2), m: 0, d: 1 });
   },
 
@@ -438,7 +458,7 @@ const Coop = {
   },
 
   // the host's game says the Warden is down for good (Game.win)
-  onWin() { if (this.role === 'host' && !this.ending) { this.ending = true; Net.send({ t: 'end', won: 1 }); } },
+  onWin() { if (this.role === 'host' && !this.ending) { this.ending = true; CoopTeam.finish(Game, true); Net.send({ t: 'end', won: 1 }); } },
 
   onPause(on) { if (this.role === 'host') Net.send({ t: 'pause', on: on ? 1 : 0 }); },
 
@@ -447,7 +467,7 @@ const Coop = {
     if (!this.active) return;
     if (g.state === 'playing' || g.state === 'paused') {
       this.say(Duel.rivalName + ' LEFT THE GAME', '#ff6040');
-      if (this.role === 'guest') { this.ending = true; g.player.alive = false; if (g.state === 'paused') g.unpause(); g.gameOver(); }
+      if (this.role === 'guest') { this.ending = true; if (!CoopTeam.res.done) CoopTeam.res = null; g.player.alive = false; if (g.state === 'paused') g.unpause(); g.gameOver(); }
       else if (this.mate) { this.mate.downed = true; g.allies = []; this.mate = null; }
     }
   },
@@ -473,5 +493,6 @@ const Coop = {
       Font.draw(ctx, m ? 'WAIT FOR ' + Duel.rivalName + ' TO BRING YOU BACK' : 'YOUR TEAMMATE LEFT', W / 2, VH / 2, '#ffffff', 1, 'center');
     }
     if (this.paused && this.role === 'guest') Font.draw(ctx, Duel.rivalName + ' PAUSED THE GAME', W / 2, 30, '#e0a030', 1, 'center');
+    CoopTeam.draw(ctx, cam, game);
   },
 };

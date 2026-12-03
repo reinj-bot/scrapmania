@@ -72,6 +72,7 @@ class Player {
   collectPickups(game) {
     for (const p of game.pickups) {
       if (p.taken || Math.hypot(p.x - this.x, p.y - this.y) > CONFIG.PICKUP_RANGE) continue;
+      if (p.by && game.coop && !CoopTeam.canTake(p)) continue; // you shared it: it's for your teammate
       if (p.type === 'weapon') {
         if (!game.weapons.owned[p.weapon] || !game.weapons.giveWeapon(p.weapon)) continue; // a new gun needs E (WeaponSystem.floorGun)
         Sound.play('weapon_pickup');
@@ -86,13 +87,14 @@ class Player {
         game.message('+' + PICKUPS.armor.amount + ' ARMOR', '#40a0ff');
       } else if (p.type === 'health') {
         if (this.hp >= CONFIG.PLAYER_MAX_HP) continue;
-        this.hp = Math.min(CONFIG.PLAYER_MAX_HP, this.hp + PICKUPS.health.amount);
+        const heal = p.amt || PICKUPS.health.amount; // a shared medkit heals what your teammate paid for it
+        this.hp = Math.min(CONFIG.PLAYER_MAX_HP, this.hp + heal);
         game.run.medkits++;
         if (game.boss && game.boss.alive) game.run.bossMeds = (game.run.bossMeds || 0) + 1;
         Sound.play('pickup_health');
-        game.message('+' + PICKUPS.health.amount + ' HEALTH', '#60ff80');
+        game.message('+' + heal + ' HEALTH', '#60ff80');
       } else {
-        const gotGrenade = game.weapons.addGrenade();
+        const gotGrenade = !p.shared && game.weapons.addGrenade(); // a shared ammo box has no grenade
         if (!game.weapons.addAmmoPack() && !gotGrenade) continue;
         Sound.play('pickup_ammo');
         game.message('AMMO PICKED UP', '#ffd040');

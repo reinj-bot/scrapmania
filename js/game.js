@@ -314,6 +314,11 @@ const Game = {
       d.maxAlive = Math.round(d.maxAlive * (1 + 0.15 * w));
       d.spawnInterval *= Math.max(0.5, 1 - 0.08 * w);
     }
+    if (this.coop) { // two pilots: tougher robots, more of them
+      d.health *= 1.5;
+      d.maxAlive = Math.round(d.maxAlive * 1.4);
+      d.spawnInterval /= 1.3;
+    }
     return d;
   },
 

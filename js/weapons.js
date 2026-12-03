@@ -54,7 +54,8 @@ class WeaponSystem {
     this.lagX += (Math.max(-14, Math.min(14, turn)) - this.lagX) * Math.min(1, dt * 9);
 
     // number keys pick a hotbar slot (an empty slot does nothing); wheel / bumpers go round the hotbar
-    for (let n = 0; n < this.slots.length; n++) {
+    const sharing = this.game.coop && (CoopTeam.shareT > 0 || CoopTeam.eatT > 0); // the number keys pick what to share
+    for (let n = 0; n < this.slots.length && !sharing; n++) {
       if (Controls.pressed('gun' + (n + 1))) this.select(this.slots[n]);
     }
     let step = Input.wheel;
@@ -184,30 +185,46 @@ class WeaponSystem {
     if (!best) return;
     const hold = this.switching ? this.switchTo : this.current;
     const key = Controls.pad.active ? 'A' : Controls.name('use');
-    g.usePrompt = this.floorPrompt = 'PRESS ' + key + ' TO TAKE THE ' + WEAPONS[best.weapon].name + ' (DROPS YOUR ' + WEAPONS[hold].name + ')';
+    g.usePrompt = this.floorPrompt = 'PRESS ' + key + ' TO TAKE THE ' + WEAPONS[best.weapon].name + (this.slots.length < 2 ? '' : ' (DROPS YOUR ' + WEAPONS[hold].name + ')');
     if (!(Controls.pressed('use') || Controls.padPressed(PAD.A))) return;
     g.usePrompt = this.floorPrompt = null;
     best.taken = true;
     if (g.mode === 'duel') Duel.onTake(best); else if (g.coop) Coop.onTake(best);
     const old = this.swapIn(best.weapon, best.ammo);
-    this.dropGun(old.weapon, old.ammo, p.x, p.y);
+    if (old) this.dropGun(old.weapon, old.ammo, p.x, p.y);
     Sound.play('weapon_pickup');
     g.message('YOU TOOK THE ' + WEAPONS[best.weapon].name, '#40e0ff');
     g.flashScreen('#ffffff', 0.12);
   }
 
-  // the new gun goes in your hands in place of the one you held; returns the old one
+  // the new gun goes in your hands in place of the one you held (or the empty slot); returns the old one
   swapIn(i, ammo) {
     const old = this.switching ? this.switchTo : this.current, st = this.ammo[old];
-    this.slots[Math.max(0, this.slots.indexOf(old))] = i;
-    this.owned[old] = false; this.owned[i] = true;
+    const free = this.slots.length < 2;
+    if (free) this.slots.push(i);
+    else { this.slots[Math.max(0, this.slots.indexOf(old))] = i; this.owned[old] = false; }
+    this.owned[i] = true;
     const ns = this.ammo[i];
     if (Array.isArray(ammo)) { ns.mag = Math.min(this.magSize(i), ammo[0] | 0); ns.reserve = Math.min(WEAPONS[i].maxReserve, ammo[1] | 0); }
     else { ns.mag = this.magSize(i); ns.reserve = WEAPONS[i].startReserve; }
     this.current = i; this.switchTo = i; this.switchTimer = 0.17; // brings the new gun up
     this.reloadTimer = 0; this.bloom = 0; this.scoped = false;
     this.unseen.delete(i);
-    return { weapon: old, ammo: [st.mag, st.reserve] };
+    return free ? null : { weapon: old, ammo: [st.mag, st.reserve] };
+  }
+
+  // co-op SHARE: drop the gun in your hands for your teammate (you keep the other one)
+  dropHeld() {
+    if (this.slots.length < 2) return false;
+    const i = this.switching ? this.switchTo : this.current, st = this.ammo[i], p = this.game.player;
+    this.slots = this.slots.filter(j => j !== i);
+    this.owned[i] = false;
+    this.current = this.switchTo = this.slots[0];
+    this.switchTimer = 0.17; this.reloadTimer = 0; this.scoped = false; this.bloom = 0;
+    const c = Math.cos(p.angle), s = Math.sin(p.angle);
+    const x = Level.isBlocked(p.x + c * 0.7, p.y + s * 0.7) ? p.x : p.x + c * 0.7, y = x === p.x ? p.y : p.y + s * 0.7;
+    this.dropGun(i, [st.mag, st.reserve], x, y);
+    return true;
   }
 
   // your old gun lands at your feet with the ammo it had (and your friend sees it too)

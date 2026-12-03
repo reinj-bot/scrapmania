@@ -13,6 +13,8 @@ const ACTIONS = [
   { id: 'grenade', label: 'GRENADE', key: 'KeyG' },
   { id: 'dash', label: 'DASH', key: 'ShiftLeft' },
   { id: 'use', label: 'USE SWITCH', key: 'KeyE' },
+  { id: 'ping', label: 'PING (CO-OP)', key: 'KeyQ' },
+  { id: 'share', label: 'SHARE (CO-OP)', key: 'KeyB' },
   { id: 'gun1', label: 'WEAPON SLOT 1', key: 'Digit1', extra: ['Numpad1'] },
   { id: 'gun2', label: 'WEAPON SLOT 2', key: 'Digit2', extra: ['Numpad2'] },
   { id: 'gun3', label: 'WEAPON SLOT 3', key: 'Digit3', extra: ['Numpad3'] },

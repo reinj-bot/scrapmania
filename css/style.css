@@ -214,6 +214,14 @@ button.big:hover { background: #e0a030; color: #111; }
 #diff-info .best, .best { color: #e0a030; }
 #over-extra { text-align: center; line-height: 1.6; }
 .new-best { color: #ffd040; }
+/* co-op TEAM RESULTS on the game-over screen */
+.team-results { width: 100%; margin-top: 1cqh; background: rgba(14, 18, 24, 0.9); border: 0.25cqw solid #2a5a66; padding: 1cqw 1.8cqw; box-shadow: 0.4cqw 0.4cqw 0 #000; }
+.team-title { color: #40e0ff; text-align: center; margin-bottom: 0.6cqh; }
+.team-grid { display: grid; grid-template-columns: 1fr auto auto; gap: 0.5cqh 2.5cqw; }
+.team-grid span { color: #8a96a4; }
+.team-grid b { color: #ffffff; text-align: right; }
+.team-mvp { color: #ffd040; text-align: center; margin-top: 0.6cqh; }
+.team-wait { color: #8a96a4; text-align: center; }
 .unlock { color: #60ff80; font-size: 0.85em; }
 .xp { color: #40e0ff; }
 
