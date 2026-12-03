@@ -69,10 +69,13 @@ const Menu = {
     }
     this.drawAvatar();
 
-    // which gun you're holding when the game starts
-    this.optionRow($('start-gun'), 'START GUN', () => (s.startWeapon + 1) + ' - ' + WEAPONS[s.startWeapon].name, dir => {
-      s.startWeapon = (s.startWeapon + dir + BASE_WEAPONS) % BASE_WEAPONS;
-    });
+    // your two guns (you can't pick the same one twice: it skips the other slot's gun)
+    if (s.startWeapon2 === s.startWeapon) s.startWeapon2 = (s.startWeapon + 1) % BASE_WEAPONS;
+    const pickGun = (key, other) => dir => {
+      do s[key] = (s[key] + dir + BASE_WEAPONS) % BASE_WEAPONS; while (s[key] === s[other]);
+    };
+    this.optionRow($('start-gun'), 'GUN 1', () => WEAPONS[s.startWeapon].name, pickGun('startWeapon', 'startWeapon2'));
+    this.optionRow($('start-gun2'), 'GUN 2', () => WEAPONS[s.startWeapon2].name, pickGun('startWeapon2', 'startWeapon'));
 
     // map and mode
     const mapIds = Object.keys(LEVELS);
@@ -464,7 +467,8 @@ const Menu = {
       $('duel-mode').textContent = o.mode === 'mission' ? 'CO-OP MISSION' : o.mode === 'endless' ? 'CO-OP ENDLESS' : '1V1 DUEL';
       $('duel-map').textContent = 'MAP: ' + mapName();
       $('duel-botlv').textContent = 'BOT: ' + BOT_LEVELS[o.bot].label;
-      for (const id of ['duel-win', 'duel-guns', 'duel-armor', 'duel-botlv']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
+      for (const id of ['duel-win', 'duel-armor', 'duel-botlv']) $(id).classList.toggle('hidden', o.mode !== 'duel'); // duel-only rules
+      $('duel-guns').classList.add('hidden'); // everyone carries their own two guns now
       $('duel-win').textContent = 'FIRST TO ' + o.win;
       $('duel-guns').textContent = o.guns === 'all' ? 'ALL GUNS' : 'PISTOL START';
       $('duel-armor').textContent = 'ARMOR ' + o.armor;
@@ -732,8 +736,8 @@ const Menu = {
       ', THEN DESTROY THE WARDEN. EVERY ROBOT YOU DESTROY BRINGS THE WARDEN SOONER (1 SECOND PER 100 HEALTH, A MINI-BOSS 5 SECONDS). <b>ENDLESS:</b> EVERY WARDEN BRINGS A HARDER WAVE. <b>CAMPAIGN:</b> FIVE STORY CHAPTERS. <b>BOSS RUSH:</b> THE WARDEN ON ALL 3 MAPS, BACK TO BACK, AGAINST THE CLOCK.</p>' +
       '<h2>RANKS AND PRESTIGE</h2><p>WIN A GAME AND YOUR SCORE BECOMES XP. IF YOU ARE DESTROYED YOU ONLY GET XP FOR ACHIEVEMENTS (ENDLESS ALWAYS COUNTS). AT <b>LEGEND</b> A <b>PRESTIGE</b> BUTTON APPEARS UNDER YOUR RANK: YOUR RANK STARTS OVER (EACH TIME IT TAKES MORE XP) AND YOU GET A NEW GUN SKIN OR CARD - 10 TIMES, WITH GOLDEN EVERYTHING AT THE END.</p>';
     html += '<h2>CONTROLS</h2><p>' + [k('forward'), k('left'), k('back'), k('right')].join(' ') + ' MOVE &middot; MOUSE AIM &middot; LEFT CLICK SHOOT &middot; RIGHT CLICK SCOPE &middot; ' +
-      k('reload') + ' RELOAD &middot; ' + k('use') + ' USE &middot; ' + k('grenade') + ' GRENADE &middot; ' + k('dash') + ' DASH (YOU CAN\'T BE HIT DURING IT) &middot; ' + k('gun1') + '-' + k('gun8') + ' OR WHEEL SWITCH GUN &middot; ESC PAUSE. A CONTROLLER WORKS TOO. CHANGE KEYS IN CONTROLS.</p>';
-    html += '<h2>WEAPONS</h2><p>YOU START WITH THE SHOTGUN, SNIPER, ASSAULT RIFLE AND SMG. <b>WEAPON CRATES</b> DROP DURING THE GAME WITH THE ROCKET LAUNCHER, PLASMA RIFLE AND FLAMETHROWER, AND THE <b>TESLA CANNON</b> (ONE LIGHTNING BALL PER CLICK, NEVER RUNS OUT) WAITS IN EVERY SECRET VAULT. A NEW GUN GOES INTO THE NEXT HOTBAR SLOT - PRESS ITS NUMBER TO USE IT. GREEN <b>UPGRADE CHIPS</b> FROM ROBOTS POWER UP THE GUN IN YOUR HANDS.</p>';
+      k('reload') + ' RELOAD &middot; ' + k('use') + ' USE &middot; ' + k('grenade') + ' GRENADE &middot; ' + k('dash') + ' DASH (YOU CAN\'T BE HIT DURING IT) &middot; ' + k('gun1') + '-' + k('gun8') + ' OR WHEEL SWITCH GUN &middot; ' + k('use') + ' NEAR A GUN: SWAP &middot; ESC PAUSE. A CONTROLLER WORKS TOO. CHANGE KEYS IN CONTROLS.</p>';
+    html += '<h2>WEAPONS</h2><p>YOU CARRY <b>TWO GUNS</b>. PICK THEM IN THE MAIN MENU (GUN 1 AND GUN 2) FROM THE SHOTGUN, SNIPER, ASSAULT RIFLE AND SMG. <b>WEAPON CRATES</b> DROP DURING THE GAME WITH THE ROCKET LAUNCHER, PLASMA RIFLE AND FLAMETHROWER, AND THE <b>TESLA CANNON</b> (ONE LIGHTNING BALL PER CLICK, NEVER RUNS OUT) WAITS IN EVERY SECRET VAULT. WALK UP TO A GUN AND PRESS ' + k('use') + ' TO SWAP IT FOR THE GUN IN YOUR HANDS - YOUR OLD GUN DROPS ON THE FLOOR WITH ITS AMMO. GREEN <b>UPGRADE CHIPS</b> FROM ROBOTS POWER UP THE GUN IN YOUR HANDS.</p>';
     html += '<h2>ROBOTS</h2><div class="help-grid">';
     for (const [type, text] of Object.entries(robotInfo)) {
       html += img(Art.sprites[type].walk0.canvas || Art.sprites[type].walk0) + `<span><b>${ROBOTS[type].name}</b> - ${text}</span>`;
@@ -794,7 +798,7 @@ const Menu = {
     this.$('controls-line').innerHTML =
       `${k('forward')} ${k('left')} ${k('back')} ${k('right')} MOVE &middot; MOUSE AIM &middot; LEFT CLICK SHOOT &middot; ` +
       `RIGHT CLICK SNIPER SCOPE &middot; ${k('reload')} RELOAD &middot; ${k('use')} USE &middot; ` +
-      `${k('gun1')}-${k('gun8')} OR WHEEL: SWITCH GUN &middot; ESC PAUSE &middot; CONTROLLER WORKS TOO`;
+      `${k('gun1')} ${k('gun2')} OR WHEEL: SWITCH GUN &middot; ${k('use')} NEAR A GUN: SWAP &middot; ESC PAUSE &middot; CONTROLLER WORKS TOO`;
   },
 
   showKeys() {

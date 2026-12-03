@@ -281,7 +281,7 @@ const Coop = {
     this.outbox = { snd: [], msg: [], boom: [] };
     // pickups only when they change
     for (const p of game.pickups) if (!p.nid) p.nid = ++this.ids;
-    const pk = game.pickups.filter(p => !p.taken).map(p => [p.nid, p.type, +p.x.toFixed(2), +p.y.toFixed(2), p.weapon === undefined ? -1 : p.weapon]);
+    const pk = game.pickups.filter(p => !p.taken).map(p => [p.nid, p.type, +p.x.toFixed(2), +p.y.toFixed(2), p.weapon === undefined ? -1 : p.weapon, p.ammo || 0]);
     const pkText = JSON.stringify(pk);
     if (pkText !== this.lastPickups || Math.random() < 0.05) { msg.pk = pk; this.lastPickups = pkText; }
     Net.send(msg);
@@ -325,9 +325,9 @@ const Coop = {
     if (Array.isArray(m.pk)) {
       const now = game.time;
       for (const [id, t] of this.took) if (now - t > 2) this.took.delete(id);
-      game.pickups = m.pk.filter(p => !this.took.has(p[0]) && PICKUPS[p[1]]).map(([nid, type, x, y, weapon]) => {
+      game.pickups = m.pk.filter(p => !this.took.has(p[0]) && PICKUPS[p[1]]).map(([nid, type, x, y, weapon, ammo]) => {
         const o = { nid, type, x, y, spot: -1, taken: false, life: Infinity };
-        if (type === 'weapon') o.weapon = weapon;
+        if (type === 'weapon') { o.weapon = weapon; if (Array.isArray(ammo)) { o.ammo = ammo; o.dropped = true; } }
         return o;
       });
     }
@@ -369,6 +369,9 @@ const Coop = {
       const r = g.robots.find(x => x.nid === m.i);
       const d = Math.max(0, Math.min(2000, Number(m.d) || 0));
       if (r && d) r.hurt(d, Number(m.x) || 0, Number(m.y) || 0, g, !!m.e, m.s || 'coop');
+    } else if (m.t === 'drop' && this.role === 'host') {
+      const d = Duel.dropFrom(m);
+      if (d) g.pickups.push(d);
     } else if (m.t === 'take' && this.role === 'host') {
       const p = g.pickups.find(q => q.nid === m.i);
       if (p) p.taken = true;

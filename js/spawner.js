@@ -77,7 +77,7 @@ const Spawner = {
   // Weapon crates: one at a time, at a random robot pad, holding a gun you don't have yet
   // (or, once you have them all, ammo for one).
   updateCrates(dt, game) {
-    if (game.weapons.shotgunOnly || game.pickups.some(p => p.type === 'weapon' && !p.vault)) return;
+    if (game.weapons.shotgunOnly || game.pickups.some(p => p.type === 'weapon' && !p.vault && !p.dropped && !p.taken)) return;
     this.crateTimer -= dt;
     if (this.crateTimer > 0) return;
     this.crateTimer = CONFIG.CRATE_EVERY;

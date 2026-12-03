@@ -16,7 +16,7 @@ const Tutorial = {
     { text: pad => 'RELOAD: ' + (pad ? 'X' : Controls.name('reload')), done: (t, g) => g.weapons.reloading, limit: 10 },
     {
       text: pad => pad ? 'SWITCH GUNS: LB / RB'
-        : 'SWITCH GUNS: ' + [1, 2, 3, 4].map(i => Controls.name('gun' + i)).join(' ') + ' OR MOUSE WHEEL',
+        : 'SWITCH GUNS: ' + [1, 2].map(i => Controls.name('gun' + i)).join(' ') + ' OR MOUSE WHEEL',
       done: (t, g) => g.weapons.current !== t.startGun,
       skip: g => g.weapons.shotgunOnly,
       limit: 10,

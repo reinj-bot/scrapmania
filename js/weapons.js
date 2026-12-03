@@ -8,12 +8,15 @@ class WeaponSystem {
     this.newGun = null;      // the latest pickup, for the NEW WEAPON banner
     this.game = game;
     this.ammo = WEAPONS.map(w => ({ mag: w.mag, reserve: w.startReserve }));
-    this.owned = WEAPONS.map((w, i) => i < BASE_WEAPONS);      // the rest come from weapon crates
-    // the hotbar: the guns you have, in the order you got them (a new gun takes the first empty slot)
-    this.slots = WEAPONS.map((w, i) => i).filter(i => this.owned[i]);
-    this.levels = WEAPONS.map(() => ({ dmg: 0, mag: 0, reload: 0 })); // upgrade chips
     this.shotgunOnly = game.mods.includes('shotgun');
-    this.current = this.shotgunOnly ? 0 : game.settings.startWeapon; // chosen in the main menu
+    // you carry TWO guns, picked in the main menu. Other guns lie on the floor (crates, vaults, dropped
+    // guns): walk up and press E to swap the gun in your hands for it (floorGun).
+    const a = game.settings.startWeapon, b = game.settings.startWeapon2;
+    this.slots = this.shotgunOnly ? [0] : [a, b];
+    this.owned = WEAPONS.map((w, i) => this.slots.includes(i));
+    this.levels = WEAPONS.map(() => ({ dmg: 0, mag: 0, reload: 0 })); // upgrade chips
+    this.current = this.slots[0];
+    this.floorPrompt = null;
     this.cooldown = 0;
     this.reloadTimer = 0;
     this.switchTimer = 0;
@@ -165,8 +168,57 @@ class WeaponSystem {
     if (def.bloom) this.bloom = Math.min(def.maxBloom, this.bloom + def.bloom);
   }
 
-  // Weapon crate: a new gun (switches to it), or ammo for it if you already have it.
-  // Returns false if there was nothing to take.
+  // A gun on the floor you don't have: show "PRESS E TO TAKE IT" and swap on E.
+  // Runs after switches and gadgets, so their E prompts come first.
+  floorGun() {
+    const g = this.game, p = g.player;
+    if (g.usePrompt && g.usePrompt === this.floorPrompt) g.usePrompt = null;
+    this.floorPrompt = null;
+    if (!p.alive || g.usePrompt || this.shotgunOnly || g.state !== 'playing') return;
+    let best = null, bd = CONFIG.PICKUP_RANGE;
+    for (const q of g.pickups) {
+      if (q.taken || q.type !== 'weapon' || this.owned[q.weapon]) continue;
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (!best) return;
+    const hold = this.switching ? this.switchTo : this.current;
+    const key = Controls.pad.active ? 'A' : Controls.name('use');
+    g.usePrompt = this.floorPrompt = 'PRESS ' + key + ' TO TAKE THE ' + WEAPONS[best.weapon].name + ' (DROPS YOUR ' + WEAPONS[hold].name + ')';
+    if (!(Controls.pressed('use') || Controls.padPressed(PAD.A))) return;
+    g.usePrompt = this.floorPrompt = null;
+    best.taken = true;
+    if (g.mode === 'duel') Duel.onTake(best); else if (g.coop) Coop.onTake(best);
+    const old = this.swapIn(best.weapon, best.ammo);
+    this.dropGun(old.weapon, old.ammo, p.x, p.y);
+    Sound.play('weapon_pickup');
+    g.message('YOU TOOK THE ' + WEAPONS[best.weapon].name, '#40e0ff');
+    g.flashScreen('#ffffff', 0.12);
+  }
+
+  // the new gun goes in your hands in place of the one you held; returns the old one
+  swapIn(i, ammo) {
+    const old = this.switching ? this.switchTo : this.current, st = this.ammo[old];
+    this.slots[Math.max(0, this.slots.indexOf(old))] = i;
+    this.owned[old] = false; this.owned[i] = true;
+    const ns = this.ammo[i];
+    if (Array.isArray(ammo)) { ns.mag = Math.min(this.magSize(i), ammo[0] | 0); ns.reserve = Math.min(WEAPONS[i].maxReserve, ammo[1] | 0); }
+    else { ns.mag = this.magSize(i); ns.reserve = WEAPONS[i].startReserve; }
+    this.current = i; this.switchTo = i; this.switchTimer = 0.17; // brings the new gun up
+    this.reloadTimer = 0; this.bloom = 0; this.scoped = false;
+    this.unseen.delete(i);
+    return { weapon: old, ammo: [st.mag, st.reserve] };
+  }
+
+  // your old gun lands at your feet with the ammo it had (and your friend sees it too)
+  dropGun(weapon, ammo, x, y) {
+    const g = this.game, q = { x, y, type: 'weapon', weapon, ammo, dropped: true, spot: -1, taken: false, life: Infinity };
+    if (g.coop && Coop.role === 'guest') { Net.send({ t: 'drop', x: +x.toFixed(3), y: +y.toFixed(3), w: weapon, a: ammo }); return; } // the host adds it
+    g.pickups.push(q);
+    if (g.mode === 'duel' && !Duel.bot) Net.send({ t: 'drop', x: +x.toFixed(3), y: +y.toFixed(3), w: weapon, a: ammo });
+  }
+
+  // Walking over a gun you already carry: ammo for it. Returns false if there was nothing to take.
   giveWeapon(i) {
     const w = WEAPONS[i], st = this.ammo[i];
     if (!this.owned[i]) {

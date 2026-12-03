@@ -451,6 +451,7 @@ const Game = {
     Switches.update(dt, this);
     Gadgets.update(dt, this);
     if (this.chapter) Campaign.update(dt, this);
+    this.weapons.floorGun();
     if (this.mode === 'mission' || (this.chapter && this.chapter.goal === 'boss')) Campaign.tickAux(dt, this);
     Breakables.update(dt, this);
     Teleporters.update(dt, this);

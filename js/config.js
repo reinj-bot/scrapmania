@@ -17,7 +17,7 @@ const CONFIG = {
   TEX: 32,               // texture size in pixels
   LIGHT_RES: 4,          // light samples per tile (low on purpose: blocky retro lighting)
   MAX_DYNAMIC_LIGHTS: 8,
-  GRENADE: { start: 2, max: 4, speed: 9, up: 3.2, fuse: 1.6, radius: 2.6, robotDamage: 160, playerDamage: 40 },
+  GRENADE: { start: 2, max: 4, speed: 4.5, up: 3.2, fuse: 1.6, radius: 2.6, robotDamage: 160, playerDamage: 40 },
   DASH: { time: 0.18, speed: 16, cooldown: 1.05 },   // a quick burst of movement; you can't be hit during it
   OVERSEER_CHANCE: 1 / 10000,   // after you beat the Warden, very rarely... (callsign DARKSIDE = always, for testing)
   GUN_SCALE: 1.15,

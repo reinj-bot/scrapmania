@@ -167,9 +167,9 @@ const Bot = {
 class DuelBot extends Rival {
   constructor(x, y, game) {
     super(x, y, game);
-    const rules = Duel.rules || { guns: 'pistol', armor: 0 };
-    this.guns = new Set(WEAPONS.slice(0, BASE_WEAPONS).map(w => w.id));
-    if (rules.guns === 'all') for (const w of WEAPONS) if (!w.vault && BOT_GUNS[w.id]) this.guns.add(w.id);
+    // two guns, like you: two different starting guns at random
+    const base = WEAPONS.slice(0, BASE_WEAPONS).map(w => w.id).sort(() => Math.random() - 0.5);
+    this.guns = new Set(base.slice(0, 2));
     this.rockets = this.guns.has('rocket') ? 4 : 0;
     this.grenades = CONFIG.GRENADE.start;
     this.adj = 0;               // in-match skill shift (it gets better while you're ahead)
@@ -278,7 +278,7 @@ class DuelBot extends Rival {
     else if (!sees && this.lastSeen && game.time - this.lastSeen.t < 3 && this.grenades > 0 && this.grenadeCd <= 0 && s > 0.3) {
       // you ducked around a corner: a grenade where you were
       const L = this.lastSeen, d = Math.hypot(L.x - this.x, L.y - this.y);
-      if (d > 3 && d < 10 && Math.random() < 0.02 + 0.04 * s) this.throwGrenade(game, L.x, L.y);
+      if (d > 2.5 && d < 6.5 && Math.random() < 0.02 + 0.04 * s) this.throwGrenade(game, L.x, L.y);
     }
   }
 
@@ -296,7 +296,7 @@ class DuelBot extends Rival {
     };
     if (this.hp < 30 + 25 * s) { const m = near('health', 14); if (m) return m; }
     if (!sees || dist > 8) {
-      const c = near('weapon', 18, q => !this.guns.has(WEAPONS[q.weapon].id) && BOT_GUNS[WEAPONS[q.weapon].id]);
+      const c = near('weapon', 18, q => !q.byBot && !this.guns.has(WEAPONS[q.weapon].id) && BOT_GUNS[WEAPONS[q.weapon].id]);
       if (c) return c;
     }
     if (!sees && ((this.guns.has('rocket') && this.rockets === 0) || this.grenades === 0)) { const a = near('ammo', 10); if (a) return a; }
@@ -329,8 +329,13 @@ class DuelBot extends Rival {
         game.playAt('clink', this.x, this.y, 0.6);
       } else if (q.type === 'weapon') {
         const id = WEAPONS[q.weapon] && WEAPONS[q.weapon].id;
-        if (!BOT_GUNS[id] || this.guns.has(id)) continue;
+        if (!BOT_GUNS[id] || this.guns.has(id) || q.byBot) continue;
+        // swap: it drops one of its two guns (with a full magazine) for you to grab
+        const drop = [...this.guns][(Math.random() * this.guns.size) | 0];
+        this.guns.delete(drop);
         this.guns.add(id);
+        const di = WEAPONS.findIndex(w => w.id === drop);
+        if (di >= 0) game.pickups.push({ x: this.x, y: this.y, type: 'weapon', weapon: di, dropped: true, byBot: true, spot: -1, taken: false, life: Infinity });
         if (id === 'rocket') this.rockets = 4;
         game.message('GLITCH GRABBED THE ' + WEAPONS[q.weapon].name + '!', '#ff3cc8');
         game.playAt('weapon_pickup', this.x, this.y, 0.7);

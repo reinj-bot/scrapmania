@@ -209,6 +209,9 @@ const Duel = {
     } else if (m.t === 'take') {
       const p = g.pickups.find(q => !q.taken && Math.abs(q.x - m.x) < 0.05 && Math.abs(q.y - m.y) < 0.05);
       if (p) p.taken = true;
+    } else if (m.t === 'drop') {
+      const d = Duel.dropFrom(m);
+      if (d) g.pickups.push(d);
     } else if (m.t === 'c') {
       const c = DUEL_CHAT[m.i];
       if (c) g.message(this.rivalName + ': ' + c.text, '#ff9a40');
@@ -279,11 +282,6 @@ const Duel = {
     p.x = mine.x; p.y = mine.y;
     p.angle = Math.atan2(theirs.y - mine.y, theirs.x - mine.x);
     p.armor = this.rules.armor;
-    if (this.rules.guns === 'all') {
-      const ws = game.weapons;
-      WEAPONS.forEach((w, i) => { if (!w.vault && !ws.owned[i]) ws.giveWeapon(i); });
-      ws.unseen.clear(); ws.newGun = null;
-    }
     game.robots = []; // just the two of you
     this.rival = this.bot ? new DuelBot(theirs.x, theirs.y, game) : new Rival(theirs.x, theirs.y, game);
     game.robots.push(this.rival);
@@ -357,6 +355,14 @@ const Duel = {
   },
 
   // Player.collectPickups calls this: the pickup is gone for the other player too
+  // a gun the other player dropped (checked: a real gun, sane ammo)
+  dropFrom(m) {
+    const w = m.w | 0;
+    if (!WEAPONS[w] || !Number.isFinite(+m.x) || !Number.isFinite(+m.y)) return null;
+    const a = Array.isArray(m.a) ? [Math.max(0, Math.min(999, m.a[0] | 0)), Math.max(0, Math.min(999, m.a[1] | 0))] : null;
+    return { x: +m.x, y: +m.y, type: 'weapon', weapon: w, ammo: a, dropped: true, spot: -1, taken: false, life: Infinity };
+  },
+
   onTake(p) { Net.send({ t: 'take', x: +p.x.toFixed(3), y: +p.y.toFixed(3) }); },
 
   onFire(id) { Net.send({ t: 'f', w: id }); },

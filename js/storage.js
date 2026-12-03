@@ -40,7 +40,8 @@ const SaveData = {
       crosshair: 0,       // index in HUD.CROSSHAIRS
       intro: true,        // the intro cutscene at the start of every game
       damageNumbers: true,
-      startWeapon: 2,
+      startWeapon: 2,      // your two guns (indexes into the first BASE_WEAPONS guns)
+      startWeapon2: 0,
       map: 'foundry',
       mode: 'mission',
       chapter: 0,          // campaign chapter chosen in the menu
@@ -77,6 +78,7 @@ const SaveData = {
         intro: s.intro !== false,
         damageNumbers: s.damageNumbers !== false,
         startWeapon: this.num(s.startWeapon, 0, BASE_WEAPONS - 1, d.startWeapon),
+        startWeapon2: this.num(s.startWeapon2, 0, BASE_WEAPONS - 1, d.startWeapon2),
         map: LEVELS[s.map] ? s.map : d.map,
         mode: ['endless', 'campaign', 'rush'].includes(s.mode) ? s.mode : 'mission',
         chaptersDone: this.num(s.chaptersDone, 0, CHAPTERS.length, 0),

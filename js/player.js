@@ -73,7 +73,7 @@ class Player {
     for (const p of game.pickups) {
       if (p.taken || Math.hypot(p.x - this.x, p.y - this.y) > CONFIG.PICKUP_RANGE) continue;
       if (p.type === 'weapon') {
-        if (!game.weapons.giveWeapon(p.weapon)) continue;
+        if (!game.weapons.owned[p.weapon] || !game.weapons.giveWeapon(p.weapon)) continue; // a new gun needs E (WeaponSystem.floorGun)
         Sound.play('weapon_pickup');
       } else if (p.type === 'chip') {
         game.weapons.upgrade();
