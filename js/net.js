@@ -212,3 +212,104 @@ const Relay = {
     await this.post(topic, { k: 'a', d: await this.seal(key, answer) });
   },
 };
+
+
+// Public games: a host announces its game on one public topic of the same message service, and
+// everyone on the PUBLIC GAMES screen sees it and joins with one click (the short code is in the
+// announcement, so no typing). Announcements are public on purpose and hold only the callsign,
+// mode, map and rules. Games are 2 players: the host says the game is gone once someone joins.
+const Lobby = {
+  TOPIC: 'scrapmania_public_games_v1',
+  EVERY: 60,      // seconds between a host's announcements
+  FORGET: 135,    // a game not announced for this long is gone (the host left)
+  me: null,       // the game this player is announcing
+  timer: null, refresh: null,
+  es: null, sweep: null,
+  rooms: new Map(),
+  onChange: null, // (list of games) the list changed
+  onCode: null,   // (code) the host got a fresh code
+
+  clip(v, n) { return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9 _.!?-]/g, '').trim().slice(0, n); },
+
+  // a game from the list, checked (anyone can post on the topic): only known values get through
+  parse(m) {
+    if (!m || m.k !== 'room' || typeof m.id !== 'string') return null;
+    const code = Relay.clean(m.code);
+    if (code.length !== Relay.LENGTH || !['duel', 'mission', 'endless'].includes(m.mode) || !LEVELS[m.map]) return null;
+    const num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null;
+    return {
+      id: m.id.slice(0, 16), code, mode: m.mode, map: m.map,
+      name: this.clip(m.name, 12) || 'PILOT',
+      win: DUEL_WINS.includes(m.win) ? m.win : 5,
+      armor: DUEL_ARMOR.includes(m.armor) ? m.armor : 0,
+      diff: num(m.diff, 1, 99), rating: num(m.r, 0, 9999),
+    };
+  },
+
+  // ----- hosting -----
+  async host(info) {
+    this.stopHosting();
+    const code = await Relay.host();
+    this.me = Object.assign({ k: 'room', id: Relay.newCode(), code }, info);
+    await this.announce();
+    this.timer = setInterval(() => { this.announce().catch(() => { /* try again next time */ }); }, this.EVERY * 1000);
+    // the connection details on the service only last 15 minutes: fresh ones every 12
+    this.refresh = setInterval(async () => {
+      if (!this.me || Net.open) return;
+      try { this.me.code = await Relay.host(); await this.announce(); if (this.onCode) this.onCode(this.me.code); } catch (e) { /* keep the old one */ }
+    }, 12 * 60 * 1000);
+    return code;
+  },
+  announce() { return this.me ? Relay.post(this.TOPIC, this.me) : Promise.resolve(); },
+  // someone joined, or the host left: take the game off the list
+  stopHosting(beacon = false) {
+    clearInterval(this.timer); clearInterval(this.refresh);
+    this.timer = this.refresh = null;
+    if (!this.me) return;
+    const gone = JSON.stringify({ k: 'gone', id: this.me.id });
+    this.me = null;
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon(Relay.URL + this.TOPIC, gone);
+    else fetch(Relay.URL + this.TOPIC, { method: 'POST', body: gone }).catch(() => { /* it drops off the list by itself */ });
+  },
+
+  // ----- the list -----
+  async browse(onChange) {
+    this.stopBrowsing();
+    this.onChange = onChange;
+    this.rooms.clear();
+    const r = await fetch(Relay.URL + this.TOPIC + '/json?poll=1&since=' + this.FORGET + 's');
+    if (!r.ok) throw new Error('service ' + r.status);
+    let last = null;
+    for (const line of (await r.text()).split('\n')) {
+      try { const ev = JSON.parse(line); if (ev.event === 'message') { this.take(JSON.parse(ev.message), ev.time * 1000); last = ev.id; } } catch (e) { /* not ours */ }
+    }
+    if (this.onChange !== onChange) return; // left the screen meanwhile
+    const es = this.es = new EventSource(Relay.URL + this.TOPIC + '/sse' + (last ? '?since=' + encodeURIComponent(last) : ''));
+    es.onmessage = e => {
+      try { this.take(JSON.parse(JSON.parse(e.data).message), Date.now()); this.changed(); } catch (err) { /* not ours */ }
+    };
+    this.sweep = setInterval(() => this.changed(), 5000);
+    this.changed();
+  },
+  take(m, time) {
+    if (!m) return;
+    if (m.k === 'gone' && typeof m.id === 'string') { this.rooms.delete(m.id); return; }
+    const g = this.parse(m);
+    if (!g || (this.me && g.id === this.me.id)) return;
+    g.seen = Math.min(Date.now(), time || Date.now());
+    this.rooms.set(g.id, g);
+  },
+  list() {
+    const old = Date.now() - this.FORGET * 1000;
+    for (const [id, g] of this.rooms) if (g.seen < old) this.rooms.delete(id);
+    return [...this.rooms.values()].sort((a, b) => b.seen - a.seen);
+  },
+  changed() { if (this.onChange) this.onChange(this.list()); },
+  stopBrowsing() {
+    if (this.es) this.es.close();
+    clearInterval(this.sweep);
+    this.es = null; this.sweep = null; this.onChange = null;
+  },
+};
+// closing the game while hosting: take it off the list right away
+addEventListener('pagehide', () => Lobby.stopHosting(true));

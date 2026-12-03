@@ -452,7 +452,7 @@ const Menu = {
     $('duel-title').appendChild(Font.toCanvas('PLAY ONLINE', '#e0a030', '#5a2a08'));
     const msg = $('duel-msg'), mine = $('duel-mine'), theirs = $('duel-theirs'), enter = $('duel-enter');
     const say = (text, color = '#e0a030') => { msg.textContent = text; msg.style.color = color; };
-    const BOXES = ['duel-choose', 'duel-rules-box', 'duel-short-box', 'duel-enter-box', 'duel-mine-box', 'duel-theirs-box'];
+    const BOXES = ['duel-choose', 'duel-rules-box', 'duel-short-box', 'duel-public-box', 'duel-enter-box', 'duel-mine-box', 'duel-theirs-box'];
     // show only the given boxes (the "long codes" button only while choosing or using short codes)
     const view = (help, ...show) => {
       $('duel-help').textContent = help;
@@ -499,7 +499,7 @@ const Menu = {
     const chooseHelp = () => (Duel.opts.mode === 'duel'
       ? 'PLAY 1V1 AGAINST A FRIEND OVER THE INTERNET. FIRST TO ' + Duel.opts.win + ' DESTROYS WINS.'
       : 'TEAM UP WITH A FRIEND AGAINST THE ROBOTS (' + (Duel.opts.mode === 'endless' ? 'ENDLESS' : 'MISSION') + ', ON THE HOST\'S MAP AND DIFFICULTY). IF ONE OF YOU GOES DOWN, THE OTHER CAN BRING THEM BACK. ' + Controls.name('ping') + ' PINGS A ROBOT OR SPOT, ' + Controls.name('share') + ' SHARES AMMO, A MEDKIT OR A GUN. ROBOTS ARE TOUGHER AND THERE ARE MORE. NO FRIEND? PLAY WITH GLITCH.') +
-      ' ONE OF YOU HOSTS, THE OTHER JOINS. THE HOST PICKS WHAT YOU PLAY.' + (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
+      ' ONE OF YOU HOSTS, THE OTHER JOINS. THE HOST PICKS WHAT YOU PLAY. PUBLIC GAMES: ANYONE CAN JOIN, NO CODE NEEDED.' + (this.duelLong ? ' (LONG CODES: YOU SWAP TWO CODES.)' : '');
     let busy = false;
     this.duelLong = false;
     this.duelReset = (text = '') => {
@@ -518,6 +518,77 @@ const Menu = {
 
     $('duel-btn').addEventListener('click', () => { Sound.play('click'); this.openDuel(''); });
     $('duel-long').addEventListener('click', () => { Sound.play('click'); goLong(''); });
+
+    // ----- public games (js/net.js Lobby) -----
+    const noService = 'COULD NOT REACH THE GAME LIST SERVICE - TRY AGAIN IN A MINUTE.';
+    $('duel-public-host').addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      Sound.play('click');
+      Duel.setup('host');
+      say('PUTTING YOUR GAME IN THE PUBLIC LIST...');
+      try {
+        const o = Duel.opts, st = this.game.settings;
+        const code = await Lobby.host({ name: st.username || 'PILOT', mode: o.mode, map: st.map, win: o.win, armor: o.armor, diff: st.difficulty, r: Duel.stats().rating });
+        $('duel-short-code').textContent = code;
+        view('YOUR GAME IS IN THE PUBLIC LIST (MAP: ' + mapName() + '). IT STARTS AS SOON AS SOMEONE JOINS. A FRIEND CAN ALSO USE THE CODE.', 'duel-short-box');
+        say('WAITING FOR A PLAYER...');
+      } catch (e) {
+        Duel.leave();
+        view(chooseHelp(), 'duel-choose', 'duel-rules-box');
+        say(offline(e) ? noService : 'COULD NOT HOST: ' + (e.message || e), '#ff6040');
+      }
+      busy = false;
+    });
+    Lobby.onCode = code => { $('duel-short-code').textContent = code; };
+    const roomText = r => r.name + '  -  ' + (r.mode === 'duel' ? '1V1, FIRST TO ' + r.win + (r.armor ? ', ' + r.armor + ' ARMOR' : '') + (r.rating != null ? ', RATING ' + r.rating : '')
+      : (r.mode === 'mission' ? 'CO-OP MISSION' : 'CO-OP ENDLESS') + (r.diff ? ', DIFFICULTY ' + r.diff : '')) + '  -  ' + LEVELS[r.map].name;
+    const drawRooms = rooms => {
+      const box = $('duel-public-list');
+      box.replaceChildren();
+      if (!rooms.length) {
+        const d = document.createElement('div');
+        d.className = 'duel-empty';
+        d.textContent = 'NO PUBLIC GAMES RIGHT NOW. HOST ONE AND WAIT FOR SOMEONE TO JOIN!';
+        box.append(d);
+        return;
+      }
+      for (const r of rooms) {
+        const b = document.createElement('button');
+        b.textContent = roomText(r); // plain text: names come from other players
+        b.addEventListener('click', () => joinRoom(r));
+        box.append(b);
+      }
+    };
+    const openPublic = async (text = '', color) => {
+      view('PUBLIC GAMES HOSTED RIGHT NOW. THE HOST PICKS THE RULES. NEW GAMES SHOW UP BY THEMSELVES.', 'duel-public-box');
+      $('duel-public-list').replaceChildren();
+      say(text || 'LOOKING FOR GAMES...', color);
+      try { await Lobby.browse(drawRooms); if (!text) say(''); }
+      catch (e) { say(offline(e) ? noService : String(e.message || e), '#ff6040'); }
+    };
+    $('duel-public').addEventListener('click', () => { Sound.play('click'); openPublic(); });
+    const joinRoom = async r => {
+      if (busy) return;
+      busy = true;
+      Sound.play('click');
+      Lobby.stopBrowsing();
+      Duel.setup('guest');
+      say('JOINING ' + r.name + '...');
+      try {
+        await Relay.join(r.code);
+        const pc = Net.pc;
+        setTimeout(() => {
+          if (Net.pc !== pc || Net.open || this.current !== 'duel') return;
+          Duel.leave();
+          openPublic('COULD NOT CONNECT - SOMEONE MAY HAVE JOINED FIRST. PICK ANOTHER GAME.', '#ff6040');
+        }, 15000);
+      } catch (e) {
+        Duel.leave();
+        openPublic(offline(e) ? noService : /NO DUEL/.test(String(e.message)) ? 'THAT GAME IS GONE - PICK ANOTHER ONE.' : String(e.message || e), '#ff6040');
+      }
+      busy = false;
+    };
 
     // ----- host -----
     $('duel-host').addEventListener('click', async () => {

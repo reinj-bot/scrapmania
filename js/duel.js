@@ -139,6 +139,7 @@ const Duel = {
     this.active = false;
     this.result = null;
     Net.onOpen = () => {
+      Lobby.stopHosting(); // a public game is full now: off the list
       Net.send({ t: 'hello', name: Game.settings.username || 'PILOT', av: Game.settings.avatar, r: this.stats().rating });
       if (this.role === 'host') this.lobby('connected', 'CONNECTED! STARTING...');
       else this.lobby('connected', 'CONNECTED! WAITING FOR THE HOST TO START...');
@@ -506,6 +507,8 @@ const Duel = {
     this.rival = null;
     Net.onClose = null;
     Coop.leave();
+    Lobby.stopHosting();
+    Lobby.stopBrowsing();
     Relay.stop();
     Net.close();
   },
