@@ -67,12 +67,12 @@ html, body {
 #menu .panel { padding: 0.8cqw 1cqw; }
 #menu .panel-pilot { flex: 1.05; }
 /* the pilot picture (with the rank next to it) sits on top, the look options below it */
-#menu .pilot { flex-direction: column; align-items: stretch; gap: 0.8cqh; }
-#menu .pilot-left { flex-direction: row; align-items: center; width: auto; gap: 1.2cqw; }
-#menu #avatar-preview { width: 7.5cqw; height: 10cqw; flex: none; }
-#menu #rank-box { flex: 1; }
-#menu .pilot-name { color: #e8eef6; font-size: 1.2em; text-align: center; margin-top: 0.6cqh; }
-#menu #pilot-btn { margin-top: 0.6cqh; }
+#menu .panel-pilot { display: flex; flex-direction: column; }
+#menu .pilot-card { flex: 1; flex-direction: column; align-items: stretch; gap: 0.8cqh; }
+#menu #avatar-preview { width: 18cqw; height: 24cqw; flex: none; align-self: center; }
+#menu .pilot-name { color: #e8eef6; font-size: 1.2em; text-align: center; }
+#menu #rank-box { font-size: 0.9em; }
+#menu #pilot-btn { margin-top: auto; }  /* pushed down to the bottom of the panel */
 .pilot-edit { align-items: center; width: 70%; box-sizing: border-box; }
 #avatar-big { width: 15cqw; height: 20cqw; flex: none; background: radial-gradient(circle at 50% 60%, #26303c 0, #12161c 70%); border: 0.2cqw solid #3a4552; }
 #menu .panel-play { flex: 1.3; display: flex; flex-direction: column; gap: 0.5cqh; }
