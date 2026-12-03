@@ -45,7 +45,7 @@ class Mate {
     const img = (da > 1.9 ? Duel.rivalBack : Duel.rivalSprite) || Art.sprites.basic.walk0;
     if (this.downed) return { x: this.x, y: this.y, z: 0, h: 0.5, sprite: Duel.rivalBack || img, flash: ((this.animTime * 3) | 0) & 1 ? 0.5 : 0 };
     const bob = this.moving > 0 ? Math.abs(Math.sin(this.animTime * 10)) * 0.05 : 0;
-    return { x: this.x, y: this.y, z: bob, h: img === Duel.rivalSprite || img === Duel.rivalBack ? 1.13 : 0.95, sprite: img, flash: this.flash > 0 ? 0.6 : 0 };
+    return { x: this.x, y: this.y, z: bob, h: img === Duel.rivalSprite || img === Duel.rivalBack ? 1.07 : 0.95, sprite: img, flash: this.flash > 0 ? 0.6 : 0 };
   }
 }
 

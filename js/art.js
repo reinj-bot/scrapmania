@@ -1300,9 +1300,9 @@ const Art = {
   },
 
   // ---------- player avatar ----------
-  // The pilot is drawn on a 24x32 grid, then made 20% taller (24x38): these rows of the body are
-  // drawn 2 pixels high (2 stomach rows and 4 leg rows). The head, shoulders and chest keep their size.
-  AVATAR_W: 24, AVATAR_H: 38, AVATAR_TALL: [19, 20, 24, 25, 27, 29],
+  // The pilot is drawn on a 24x32 grid, then made a bit taller (24x36): these rows of the body are
+  // drawn 2 pixels high (1 stomach row and 3 leg rows). The head, shoulders and chest keep their size.
+  AVATAR_W: 24, AVATAR_H: 36, AVATAR_TALL: [19, 24, 27, 29],
   avatarY(y) { let n = y; for (const t of this.AVATAR_TALL) if (t < y) n++; return n; },
 
   // A human pilot who is part machine: the upper half of his RIGHT face, his RIGHT side of the
