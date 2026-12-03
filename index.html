@@ -46,12 +46,8 @@
               <canvas id="avatar-preview" class="pixel" width="24" height="32"></canvas>
               <div id="rank-box"></div>
             </div>
-            <div class="pilot-fields">
-              <label class="field">CALLSIGN
-                <input id="username" type="text" maxlength="12" spellcheck="false" autocomplete="off">
-              </label>
-              <div id="custom-rows"></div>
-            </div>
+            <div id="pilot-name" class="pilot-name"></div>
+            <button id="pilot-btn">CUSTOMIZE PILOT</button>
           </div>
         </section>
         <!-- middle: what to play -->
@@ -76,17 +72,13 @@
           <div id="start-gun2" class="custom-row"></div>
           <button id="play-btn" class="big">PLAY</button>
           <div class="menu-buttons">
-            <button id="challenges-btn">CHALLENGES</button>
-            <button id="records-btn">ACHIEVEMENTS</button>
             <button id="duel-btn">1V1 + CO-OP</button>
-          </div>
-          <div class="menu-buttons">
+            <button id="records-btn">ACHIEVEMENTS</button>
             <button data-act="options">OPTIONS</button>
-            <button data-act="controls">CONTROLS</button>
           </div>
           <div class="menu-buttons">
             <button data-act="help">HOW TO PLAY</button>
-            <button data-act="credits">CREDITS</button>
+            <button id="more-btn">MORE</button>
             <button data-act="quit">QUIT</button>
           </div>
         </section>
@@ -149,6 +141,37 @@
       <div id="story-title" class="title"></div>
       <div id="story-text" class="panel story-text"></div>
       <button id="story-btn" class="big">START</button>
+    </div>
+  </div>
+
+  <!-- PILOT: callsign and looks (opened from the main menu) -->
+  <div id="pilot-screen" class="overlay hidden">
+    <div class="menu-inner records-inner">
+      <div id="pilot-title" class="title"></div>
+      <div class="subtitle">YOUR CALLSIGN AND LOOKS. MORE LOOKS UNLOCK WITH ACHIEVEMENTS.</div>
+      <div class="panel pilot pilot-edit">
+        <canvas id="avatar-big" class="pixel" width="24" height="32"></canvas>
+        <div class="pilot-fields">
+          <label class="field">CALLSIGN
+            <input id="username" type="text" maxlength="12" spellcheck="false" autocomplete="off">
+          </label>
+          <div id="custom-rows"></div>
+        </div>
+      </div>
+      <button data-act="back" class="big">DONE</button>
+    </div>
+  </div>
+
+  <!-- MORE: the things new players don't need right away -->
+  <div id="more" class="overlay hidden">
+    <div class="menu-inner small">
+      <div id="more-title" class="title"></div>
+      <div class="button-col">
+        <button id="challenges-btn">CHALLENGES</button>
+        <button data-act="controls">CONTROLS</button>
+        <button data-act="credits">CREDITS</button>
+        <button data-act="back" class="big">BACK</button>
+      </div>
     </div>
   </div>
 

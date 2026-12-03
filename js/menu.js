@@ -15,7 +15,7 @@ const Menu = {
       challenges: $('challenges'), controls: $('controls-screen'), story: $('story'),
       splash: $('splash'), title: $('title-screen'), options: $('options'),
       confirm: $('confirm'), help: $('help'), credits: $('credits'), transfer: $('transfer'),
-      duel: $('duel'),
+      duel: $('duel'), pilot: $('pilot-screen'), more: $('more'),
     };
     const s = game.settings;
 
@@ -28,6 +28,10 @@ const Menu = {
     $('challenges-title').appendChild(Font.toCanvas('CHALLENGES', '#e0a030', '#5a2a08'));
     $('controls-title').appendChild(Font.toCanvas('CONTROLS', '#e0a030', '#5a2a08'));
     $('options-title').appendChild(Font.toCanvas('OPTIONS', '#e0a030', '#5a2a08'));
+    $('pilot-title').appendChild(Font.toCanvas('PILOT', '#e0a030', '#5a2a08'));
+    $('more-title').appendChild(Font.toCanvas('MORE', '#e0a030', '#5a2a08'));
+    $('pilot-btn').addEventListener('click', () => { Sound.play('click'); this.show('pilot'); });
+    $('more-btn').addEventListener('click', () => { Sound.play('click'); this.show('more'); });
     this.screens.over.querySelector('[data-act=drill]').textContent = Lex.d8;
     this.initTransfer();
     this.initDuel();
@@ -53,6 +57,7 @@ const Menu = {
       if (clean !== name.value) name.value = clean;
       s.username = clean.trim() || 'RECRUIT';
       game.saveSettings();
+      $('pilot-name').textContent = s.username;
     });
 
     // avatar + gun skin (locked choices are skipped until their achievement is earned)
@@ -175,7 +180,7 @@ const Menu = {
     // buttons
     $('play-btn').addEventListener('click', () => (s.mode === 'campaign' ? this.briefing() : game.start()));
     $('records-btn').addEventListener('click', () => { Sound.play('click'); this.showRecords(); });
-    $('challenges-btn').addEventListener('click', () => { Sound.play('click'); this.showChallenges(); });
+    $('challenges-btn').addEventListener('click', () => { Sound.play('click'); this.backTo = 'more'; this.showChallenges(); });
     document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
       Sound.play('click');
       const act = b.dataset.act;
@@ -187,15 +192,15 @@ const Menu = {
       else if (act === 'menu') game.toMenu();
       else if (act === 'quit') this.confirmQuit();
       else if (act === 'help') { this.backTo = 'main'; this.showHelp(); }
-      else if (act === 'credits') { this.backTo = 'main'; this.showCredits(); }
-      else if (act === 'controls') { this.backTo = game.state === 'paused' ? 'pause' : 'main'; this.showKeys(); }
+      else if (act === 'credits') { this.backTo = this.current === 'more' ? 'more' : 'main'; this.showCredits(); }
+      else if (act === 'controls') { this.backTo = game.state === 'paused' ? 'pause' : this.current === 'more' ? 'more' : 'main'; this.showKeys(); }
       else if (act === 'options') {
         this.backTo = game.state === 'paused' ? 'pause' : 'main';
         // importing restarts the game, so the progress buttons are only there from the main menu
         $('progress-buttons').classList.toggle('hidden', game.state === 'paused');
         this.show('options');
       }
-      else if (act === 'back') { this.show(['controls', 'options', 'help', 'credits'].includes(this.current) ? this.backTo || 'main' : 'main'); }
+      else if (act === 'back') { this.show(['controls', 'options', 'help', 'credits', 'challenges'].includes(this.current) ? this.backTo || 'main' : 'main'); }
     }));
 
     // a soft tick when the mouse moves onto a button
@@ -260,11 +265,14 @@ const Menu = {
     return current;
   },
 
+  // the small one on the main menu and the big one on the PILOT screen
   drawAvatar() {
-    const c = this.$('avatar-preview');
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, c.width, c.height);
-    Art.drawAvatar(ctx, this.game.settings.avatar);
+    for (const id of ['avatar-preview', 'avatar-big']) {
+      const ctx = this.$(id).getContext('2d');
+      ctx.clearRect(0, 0, 32, 32);
+      Art.drawAvatar(ctx, this.game.settings.avatar);
+    }
+    this.$('pilot-name').textContent = this.game.settings.username;
   },
 
   showRank() {
@@ -364,15 +372,14 @@ const Menu = {
       (s.chaptersDone < CHAPTERS.length ? '' : ' &middot; CAMPAIGN COMPLETE');
     this.$('diff-num').textContent = level;
     this.$('diff-label').textContent = d.label;
-    this.$('diff-info').innerHTML =
-      `ROBOTS: ${Difficulty.robotList(level)}<br>` +
-      `UP TO ${d.maxAlive} AT ONCE &middot; NEW ONE EVERY ~${d.spawnInterval.toFixed(1)}S &middot; ` +
-      `HEALTH x${d.health.toFixed(1)} &middot; DAMAGE x${d.damage.toFixed(1)}<br>` +
-      `<span class="best">${bestText}</span>`;
+    this.$('diff-info').innerHTML = `DIFFICULTY ${level} - ${d.label}<br><span class="best">${bestText}</span>`;
+    // the details are still there for anyone who points at the line
+    this.$('diff-info').title = `ROBOTS: ${Difficulty.robotList(level)}\nUP TO ${d.maxAlive} AT ONCE - NEW ONE EVERY ~${d.spawnInterval.toFixed(1)}S - HEALTH x${d.health.toFixed(1)} - DAMAGE x${d.damage.toFixed(1)}`;
     const mods = Modifiers.valid(s.mods);
     this.$('challenges-btn').textContent = mods.length
       ? `CHALLENGES: ${mods.length} ON (+${Math.round((Modifiers.scoreMult(mods) - 1) * 100)}% SCORE)`
       : 'CHALLENGES';
+    this.$('more-btn').textContent = mods.length ? 'MORE (' + mods.length + ' CHALLENGE' + (mods.length > 1 ? 'S' : '') + ' ON)' : 'MORE';
   },
 
   showChallenges() {
