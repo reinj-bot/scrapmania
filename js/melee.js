@@ -5,12 +5,13 @@
 //   move or attack, and walking or dashing drags them along), then get crushed for 2.5x a punch.
 //   The grip goes around a Shield Bot's shield. An online pilot's game is told where to put them.
 //   LEFT CLICK while choking THROWS them where you look: they fly until they hit a robot or a wall,
-//   and both the thrown one and the one it hits take damage.
+//   and both the thrown one and the one it hits take damage. Then the thrown robot blows up.
 // - Everything bigger: a PUNCH that knocks them back.
 // No ammo, but a 1 second wait between moves, and no shooting while the arm is out.
 
 const MELEE = { RANGE: 1.6, CONE: 0.75, COOLDOWN: 1.0, PUNCH: 35, CHOKE_BONUS: 2.5, PUNCH_TIME: 0.32, PUNCH_HIT: 0.1, CHOKE_TIME: 1.5, CHOKE_LET_GO: 2.8, GRAB_SEND: 0.05, WHIFF_COOLDOWN: 0.5,
-  THROW_SPEED: 14, THROW_TIME: 0.6, THROW_DAMAGE: 60 };
+  THROW_SPEED: 14, THROW_TIME: 0.6, THROW_DAMAGE: 60,
+  BLAST_RADIUS: 2.4, BLAST_ROBOT: 40, BLAST_PLAYER: 15 };
 
 const Melee = {
   t: 0,          // time left in the move
@@ -155,15 +156,19 @@ const Melee = {
     this.thrown = this.thrown.filter(f => f.t > 0);
   },
 
-  // the thrown robot slams into another robot (other) or a wall (other = null): both take the damage
+  // the thrown robot slams into another robot (other) or a wall (other = null): the one it hits takes
+  // the damage, and the thrown robot blows up (a pilot only takes the damage and the blast)
   impact(game, r, other) {
     const d = MELEE.THROW_DAMAGE;
     const p = game.player, len = Math.hypot(r.x - p.x, r.y - p.y) || 1, dx = (r.x - p.x) / len, dy = (r.y - p.y) / len;
+    const x = r.x, y = r.y;
     r.held = 0.4;
-    r.hurt(d, dx * 0.4, dy * 0.4, game, false, 'throw');
     if (other) other.hurt(d, dx * 1.2, dy * 1.2, game, false, 'throw');
-    game.playAt('crunch', r.x, r.y, 1);
-    Effects.sparks(r.x, r.y, r.def.height * 0.5, 16);
+    r.hurt(r.type === 'rival' ? d : Math.max(d, r.hp + 1), dx * 0.4, dy * 0.4, game, true, 'throw');
+    Blast.at(x, y, game, { radius: MELEE.BLAST_RADIUS, robotDamage: MELEE.BLAST_ROBOT, playerDamage: MELEE.BLAST_PLAYER,
+      scale: 1, palette: Art.palettes[r.type] || Art.palettes.basic, source: 'throw' });
+    game.playAt('crunch', x, y, 1);
+    Effects.sparks(x, y, r.def.height * 0.5, 16);
     game.shake(0.22);
     game.hitMarker = 0.15;
     game.hitStop = Math.max(game.hitStop || 0, 0.06);
