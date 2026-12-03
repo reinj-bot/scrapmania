@@ -313,7 +313,7 @@ const BotBrain = {
   statsText() {
     const d = this.load();
     const best = this.bestMap(), time = this.bestTime();
-    return (this.learning() ? 'GLITCH SKILL: ' + Math.round(d.skill * 100) + '%' : 'GLITCH: ' + BOT_LEVELS[Duel.opts.bot].label) +
+    return (this.learning() ? 'GLITCH SKILL: ' + Math.round(d.skill * 100) + '%' + (d.skill >= 0.995 ? ' (MAX POWER)' : '') : 'GLITCH: ' + BOT_LEVELS[Duel.opts.bot].label) +
       (best ? '   YOUR BEST MAP VS GLITCH: ' + LEVELS[best].name : '') +
       (time ? '   YOU PLAY BEST IN THE ' + time.toUpperCase() : '');
   },
@@ -432,8 +432,13 @@ class DuelBot extends Rival {
     const edge = BotBrain.mapEdge(), tEdge = BotBrain.timeEdge();
     this.mapAdj = BotBrain.learning() ? Math.max(-0.1, Math.min(0.2, Math.max(-0.08, Math.min(0.15, edge * 0.15)) + tEdge * 0.08)) : 0;
     const line = edge > 0.3 ? 'bestMap' : edge < -0.3 ? 'worstMap' : tEdge > 0.3 ? 'bestTime' : tEdge < -0.3 ? 'worstTime' : null;
-    setTimeout(() => Bot.taunt(line || (learned ? 'learned' : 'start'), true), 1500);
+    if (this.maxPower >= 1) setTimeout(() => Bot.taunt('x', true, 'MAXIMUM POWER. YOU CANNOT WIN.'), 1500);
+    else setTimeout(() => Bot.taunt(line || (learned ? 'learned' : 'start'), true), 1500);
   }
+
+  // MAX POWER: from 90% to 100% saved skill (LEARNS only, HARD is 85%) it ramps up to almost unbeatable:
+  // instant reactions, near-perfect aim, dodges almost everything, faster, and takes less damage. 0..1
+  get maxPower() { return BotBrain.learning() ? Math.max(0, Math.min(1, (BotBrain.baseSkill() - 0.9) / 0.0999)) : 0; }
 
   // (+0.08: a bit stronger all round; on LEARNS it also plays harder on your best maps and eases off on your worst)
   get skill() { return Math.max(0.05, Math.min(1, BotBrain.baseSkill() + this.adj + 0.08 + (this.mapAdj || 0))); }
@@ -530,7 +535,7 @@ class DuelBot extends Rival {
       const len = Math.hypot(mx, my);
       this.moving = len > 0.01 ? 1 : 0;
       if (len > 0.01) {
-        const sp = (2.9 + 1.5 * s) * dt;
+        const sp = (2.9 + 1.5 * s) * (1 + 0.3 * this.maxPower) * dt;
         const bx = this.x, by = this.y;
         Level.move(this, mx / len * sp, my / len * sp, this.def.radius);
         if (Math.hypot(this.x - bx, this.y - by) < sp * 0.2) { this.stuckT += dt; if (this.stuckT > 0.3) { this.side = -this.side; this.stuckT = 0; this.thinkT = 0; } }
@@ -549,6 +554,7 @@ class DuelBot extends Rival {
       return;
     }
     let reaction = 0.6 - 0.5 * s;
+    reaction += (0.04 - reaction) * this.maxPower;
     if (this.ambushT > 0) reaction = 0.08;                                  // it was waiting for you
     else if (this.inFavSpot(p) && s > 0.4) reaction *= 0.55;               // it expected you there
     if (this.punishT > 0 && sees && this.fireT > 0.12 && this.reloadT <= 0 && s > 0.4) this.fireT = 0.12; // your dash is recharging: shoot now
@@ -681,7 +687,7 @@ class DuelBot extends Rival {
       if (along <= 0 || Math.abs(off) > 1.2) continue;
       b.botSeen = true; // decide once per shot
       const cn = this.counter(game);
-      if (Math.random() < 0.2 + 0.7 * s + (cn && cn.dodge ? cn.dodge * cn.k : 0)) { this.dash(off >= 0 ? uy : -uy, off >= 0 ? -ux : ux, game); return; }
+      if (Math.random() < 0.2 + 0.7 * s + 0.3 * this.maxPower + (cn && cn.dodge ? cn.dodge * cn.k : 0)) { this.dash(off >= 0 ? uy : -uy, off >= 0 ? -ux : ux, game); return; }
     }
   }
 
@@ -690,7 +696,7 @@ class DuelBot extends Rival {
     if (this.dashCd > 0) return;
     this.dashT = 0.18;
     this.dashX = nx * 12; this.dashY = ny * 12;
-    this.dashCd = 3.2 - 2 * s;
+    this.dashCd = (3.2 - 2 * s) * (1 - 0.4 * this.maxPower);
     Effects.burst(this.x, this.y, 0.3, { count: 8, colors: ['#ff3cc8', '#e8eef6'], speed: 1.5, up: 0.6, size: 0.03, life: 0.3 });
     game.playAt('dash', this.x, this.y, 0.6, 0.05);
   }
@@ -717,14 +723,14 @@ class DuelBot extends Rival {
 
   fire(game, p, dist, gun) {
     const s = this.skill, g = BOT_GUNS[gun];
-    this.fireT = g.cooldown * (1.4 - 0.6 * s) * (gun === 'ar' || gun === 'smg' ? 0.8 + Math.random() * 0.5 : 1);
+    this.fireT = g.cooldown * (1.4 - 0.6 * s) * (1 - 0.35 * this.maxPower) * (gun === 'ar' || gun === 'smg' ? 0.8 + Math.random() * 0.5 : 1);
     Effects.addLight(this.x, this.y, [1, 0.8, 0.45], 3, 1, 0.07);
     this.flash = 0.03;
     if (g.cost) { this.mag -= g.cost; if (this.mag <= 0) { this.mag = 0; this.reloadT = 1.5 - 0.6 * s; } }
     if (gun === 'flamer') {
       Duel.flameFx(this);
       game.playAt('flamer', this.x, this.y, 0.5, 0.12);
-      if (dist < g.range) Duel.takeHit(g.damage);
+      if (dist < g.range) Duel.takeHit(Math.round(g.damage * (1 + 0.5 * this.maxPower)));
       return;
     }
     if (!this.watch) this.watch = { t: game.time, lat: 0, n: 0, dashed: false }; // how you dodge this shot (read)
@@ -753,10 +759,11 @@ class DuelBot extends Rival {
     if (this.dashRead > 0) chance = Math.min(0.9, chance * 1.6); // it called your dash: it aimed where you land
     if (gun === 'shotgun') chance = Math.min(0.9, chance * 2.2);
     if (gun === 'sniper') chance = Math.min(0.85, 0.3 + 0.55 * s) * (p.moveAmount > 0.5 ? 0.6 + 0.3 * read : 1) * (this.punishT > 0 ? 1.3 : 1);
+    chance += (0.92 - chance) * 0.6 * this.maxPower; // max power: it almost never misses
     const a = Math.atan2(p.y - this.y, p.x - this.x);
     let end;
     if (Math.random() < chance) {
-      Duel.takeHit(g.damage);
+      Duel.takeHit(Math.round(g.damage * (1 + 0.5 * this.maxPower)));
       end = { x: p.x - Math.cos(a) * 0.3, y: p.y - Math.sin(a) * 0.3 };
       Effects.sparks(end.x, end.y, 0.5, 4);
     } else {
@@ -805,7 +812,7 @@ class DuelBot extends Rival {
   hurt(amount, dirX, dirY, game, explosive = false, source = null) {
     if (this.dead || Duel.result) return;
     if (source === 'glitch') amount *= 0.5; // its own blasts hurt it less
-    const d = Math.max(1, Math.round(amount * DUEL.DAMAGE));
+    const d = Math.max(1, Math.round(amount * DUEL.DAMAGE * (1 - 0.5 * this.maxPower))); // max power: tougher plating
     const soaked = Math.min(this.armor, d);
     this.armor -= soaked;
     this.hp -= d - soaked;
