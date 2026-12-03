@@ -1,11 +1,13 @@
 'use strict';
 // The metal arm: one button (F, or right stick click), two moves.
-// - Small robots (light ones: 60 health or less, like Drones, Skitters, Bombers): you grab them by the
-//   neck and CHOKE them. They're held still for half a second, then crushed for 25% more than a punch.
-// - Everything bigger (and other pilots): a PUNCH that knocks them back.
+// - Small robots (light ones: 60 health or less, like Drones, Skitters, Bombers), Shield Bots and other
+//   pilots: you grab them by the neck and CHOKE them. They hang in your hand for 1.5 seconds (they can't
+//   move or attack, and walking or dashing drags them along), then get crushed for 2.5x a punch.
+//   The grip goes around a Shield Bot's shield. An online pilot's game is told where to put them.
+// - Everything bigger: a PUNCH that knocks them back.
 // No ammo, but a 1 second wait between moves, and no shooting while the arm is out.
 
-const MELEE = { RANGE: 1.6, CONE: 0.75, COOLDOWN: 1.0, PUNCH: 35, CHOKE_BONUS: 1.25, PUNCH_TIME: 0.32, PUNCH_HIT: 0.1, CHOKE_TIME: 0.5, WHIFF_COOLDOWN: 0.5 };
+const MELEE = { RANGE: 1.6, CONE: 0.75, COOLDOWN: 1.0, PUNCH: 35, CHOKE_BONUS: 2.5, PUNCH_TIME: 0.32, PUNCH_HIT: 0.1, CHOKE_TIME: 1.5, CHOKE_LET_GO: 2.8, GRAB_SEND: 0.05, WHIFF_COOLDOWN: 0.5 };
 
 const Melee = {
   t: 0,          // time left in the move
@@ -13,15 +15,17 @@ const Melee = {
   target: null,
   hit: false,    // the punch landed (or missed) already
   cd: 0,
+  sendT: 0,
 
   reset() { this.t = 0; this.kind = null; this.target = null; this.cd = 0; },
 
   get busy() { return this.t > 0; },
 
-  // small = light robots that walk (60 health or less); bosses, pylons and pilots get punched
+  // light robots that walk (60 health or less), Shield Bots and pilots get choked; bosses and pylons get punched
   small(r) {
+    if (r.type === 'rival' || r.type === 'shield') return true;
     const d = ROBOTS[r.type];
-    return !!d && !d.boss && r.type !== 'rival' && d.speed > 0 && d.hp <= 60;
+    return !!d && !d.boss && d.speed > 0 && d.hp <= 60;
   },
 
   // the robot right in front of you, in arm's reach
@@ -71,6 +75,7 @@ const Melee = {
     if (this.kind === 'choke') {
       if (!r || !r.alive) { this.t = Math.min(this.t, 0.1); return; }
       r.held = Math.max(r.held || 0, 0.05);
+      this.drag(dt, game, r);
       if (Math.random() < dt * 25) Effects.sparks(r.x, r.y, r.def.height * 0.7, 2);
       if (this.t <= 0) {
         this.strike(game, r, MELEE.PUNCH * MELEE.CHOKE_BONUS, 'choke');
@@ -83,6 +88,28 @@ const Melee = {
       this.hit = true;
       const t = r && r.alive && Math.hypot(r.x - p.x, r.y - p.y) < MELEE.RANGE + 0.6 ? r : this.find(game);
       if (t) this.strike(game, t, MELEE.PUNCH, 'punch');
+    }
+  },
+
+  // the held one stays at arm's length in front of you: walk, dash or turn and it comes along
+  drag(dt, game, r) {
+    const p = game.player, rad = (r.def && r.def.radius) || 0.3;
+    const reach = CONFIG.PLAYER_RADIUS + rad + 0.35;
+    const hx = p.x + Math.cos(p.angle) * reach, hy = p.y + Math.sin(p.angle) * reach;
+    if (!(r instanceof RemoteRobot)) { // a co-op guest's robots are moved by the host's game
+      let dx = hx - r.x, dy = hy - r.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 1) { dx /= d; dy /= d; } // at most 1 tile a frame, so it can't be pulled through a wall
+      Level.move(r, dx, dy, rad);
+      r.knockX = 0; r.knockY = 0;
+      if (r.tx !== undefined) { r.tx = r.x; r.ty = r.y; } // a pilot: stay where the hand put them
+    }
+    // pulled away (stuck on a wall, or you went out of sight): let go and crush now
+    if (Math.hypot(r.x - p.x, r.y - p.y) > MELEE.CHOKE_LET_GO || !Level.hasLOS(p.x, p.y, r.x, r.y)) { this.t = Math.min(this.t, 0); return; }
+    // an online pilot: their game puts them in your hand too
+    if (r.type === 'rival' && !Duel.bot && game.mode === 'duel') {
+      this.sendT -= dt;
+      if (this.sendT <= 0) { this.sendT = MELEE.GRAB_SEND; Net.send({ t: 'grab', x: +r.x.toFixed(2), y: +r.y.toFixed(2) }); }
     }
   },
 

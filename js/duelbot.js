@@ -468,6 +468,7 @@ class DuelBot extends Rival {
     this.animTime += dt;
     this.flash = Math.max(0, this.flash - dt);
     if (this.dead || Duel.result) { this.moving = 0; return; }
+    if (this.held > 0) { this.held -= dt; this.moving = 0; return; } // in your metal hand (js/melee.js)
     const p = game.player, s = this.skill;
     // your speed, smoothed (for leading shots)
     if (this.lastP && dt > 0) {

@@ -54,6 +54,7 @@ class WeaponSystem {
     const turn = -Input.mouseDX * 0.12 - Controls.pad.lookX * 7;
     this.lagX += (Math.max(-14, Math.min(14, turn)) - this.lagX) * Math.min(1, dt * 9);
     if (Melee.update(dt, this.game, this)) { this.scoped = false; return; } // the metal arm is out (js/melee.js)
+    if (this.game.player.grabbed > 0) { this.scoped = false; return; } // being choked: no shooting
 
     // number keys pick a hotbar slot (an empty slot does nothing); wheel / bumpers go round the hotbar
     const sharing = this.game.coop && (CoopTeam.shareT > 0 || CoopTeam.eatT > 0); // the number keys pick what to share

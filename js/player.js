@@ -34,6 +34,8 @@ class Player {
     this.angle += pad.lookX * (1.4 + game.settings.sensitivity * 0.3) * dt * (scoped ? 0.3 : 1);
 
     let fwd = -pad.moveY, side = pad.moveX;
+    this.grabbed = Math.max(0, (this.grabbed || 0) - dt);
+    if (this.grabbed > 0) { fwd = 0; side = 0; this.dashTime = 0; } // the other pilot is choking you
     if (Controls.held('forward')) fwd += 1;
     if (Controls.held('back')) fwd -= 1;
     if (Controls.held('right')) side += 1;
@@ -43,7 +45,7 @@ class Player {
 
     // dash: a quick burst in the direction you're moving (forward if standing still)
     this.dashCooldown = Math.max(0, this.dashCooldown - dt);
-    if ((Controls.pressed('dash') || Controls.padPressed(PAD.B)) && this.dashCooldown <= 0) {
+    if ((Controls.pressed('dash') || Controls.padPressed(PAD.B)) && this.dashCooldown <= 0 && !(this.grabbed > 0)) {
       const f = len > 0.01 ? fwd / len : 1, sd = len > 0.01 ? side / len : 0;
       const c = Math.cos(this.angle), s = Math.sin(this.angle);
       this.dashX = c * f - s * sd; this.dashY = s * f + c * sd;

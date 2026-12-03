@@ -38,6 +38,7 @@ class Rival extends Robot {
     this.animTime += dt;
     this.flash = Math.max(0, this.flash - dt);
     this.windup = Math.max(0, this.windup - dt);
+    if (this.held > 0) { this.held -= dt; return; } // in your metal hand (js/melee.js)
     const k = Math.min(1, dt * 14);
     const step = Math.hypot(this.tx - this.x, this.ty - this.y);
     if (step > 3) { this.x = this.tx; this.y = this.ty; } // too far behind (a respawn): jump there
@@ -198,7 +199,7 @@ const Duel = {
     if (!this.active || !this.rival) return;
     const r = this.rival;
     if (m.t === 's') {
-      if (typeof m.x === 'number' && typeof m.y === 'number') { r.tx = m.x; r.ty = m.y; }
+      if (typeof m.x === 'number' && typeof m.y === 'number' && !(r.held > 0)) { r.tx = m.x; r.ty = m.y; }
       if (typeof m.a === 'number') r.angle = m.a;
       r.moving = m.m ? 1 : 0;
     } else if (m.t === 'f') {
@@ -222,6 +223,13 @@ const Duel = {
       this.theyWantRematch = true;
       if (this.result && this.result !== 'left') g.message(this.rivalName + ' WANTS A REMATCH!', '#40e0ff');
       this.tryRematch();
+    } else if (m.t === 'grab') {
+      // they're choking you: you hang in their hand where their game says (never through a wall)
+      const p = g.player;
+      if (!p.alive || !Number.isFinite(m.x) || !Number.isFinite(m.y) || Math.hypot(m.x - p.x, m.y - p.y) > 3) return;
+      if (!(p.grabbed > 0)) g.message(this.rivalName + ' IS CHOKING YOU!', '#ff6040');
+      Level.move(p, m.x - p.x, m.y - p.y, CONFIG.PLAYER_RADIUS);
+      p.grabbed = 0.3;
     } else if (m.t === 'hit') {
       const d = Math.max(0, Math.min(200, Number(m.d) || 0));
       if (d) this.takeHit(d);
