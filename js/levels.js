@@ -24,7 +24,7 @@ const LEVELS = {
       { x: 15, y: 46, w: 5, h: 2, wall: 'V' },   // med lab -> pump room
       { x: 30, y: 47, w: 7, h: 2, wall: 'V' },   // pump room -> hangar
       { x: 24, y: 34, w: 2, h: 8, wall: 'R' },   // reactor -> pump room
-      { x: 19, y: 9, w: 2, h: 3, wall: 'V' },    // hidden passage to secret room 1
+      { x: 43, y: 24, w: 2, h: 4, wall: 'V' },   // hidden passage to secret room 1 (far from the start)
       { x: 33, y: 46, w: 2, h: 1, wall: 'V' },   // hidden doorway to secret room 2
     ],
     rooms: [
@@ -35,7 +35,7 @@ const LEVELS = {
       { name: 'CARGO HANGAR', x: 37, y: 37, w: 16, h: 15, wall: 'H', floor: 'floor' },
       { name: 'MED LAB', x: 4, y: 42, w: 11, h: 9, wall: 'P', floor: 'tile' },
       { name: 'PUMP ROOM', x: 20, y: 42, w: 10, h: 10, wall: 'R', floor: 'floor' },
-      { name: 'SECRET STASH 1', x: 17, y: 12, w: 6, h: 5, wall: 'R', floor: 'tile' },
+      { name: 'SECRET STASH 1', x: 41, y: 28, w: 6, h: 5, wall: 'R', floor: 'tile' },
       { name: 'SECRET STASH 2', x: 32, y: 43, w: 4, h: 3, wall: 'R', floor: 'tile' },
     ],
     // Room machines on the inside walls (see Level.furnish), so every room shows what it is for.
@@ -69,7 +69,7 @@ const LEVELS = {
       ['L', 36, 44], ['L', 53, 44],
       ['L', 22, 22], ['L', 22, 32], ['L', 38, 30], ['L', 38, 20],
       ['L', 3, 45], ['L', 15, 44], ['L', 19, 44], ['L', 30, 44],
-      ['S', 21, 9], ['S', 35, 46],  // right beside their hidden doors
+      ['S', 45, 24], ['S', 35, 46],  // right beside their hidden doors
       ['F', 38, 26], ['F', 30, 6], ['F', 53, 40],
     ],
     // Ceiling lamps: x, y, color, radius, brightness.
@@ -83,7 +83,7 @@ const LEVELS = {
       [22, 44, 'orange', 6, 0.8], [27, 49, 'orange', 6, 0.8],
       [20, 7, 'warm', 4, 0.6], [34, 7, 'warm', 4, 0.6], [50, 22, 'red', 4, 0.6], [50, 31, 'red', 4, 0.6],
       [8, 16, 'red', 4, 0.5], [30, 37, 'warm', 4, 0.5], [16, 46, 'warm', 4, 0.5],
-      [19, 14, 'green', 5, 0.9], [33, 44, 'cyan', 4, 0.8],
+      [43, 30, 'green', 5, 0.9], [33, 44, 'cyan', 4, 0.8],
     ],
     // Lights that pulse every frame (alarms).
     alarms: [[38, 38, 'red'], [51, 51, 'red'], [51, 26, 'red']],
@@ -104,11 +104,11 @@ const LEVELS = {
       { tiles: [[36, 40], [36, 41]] },
       { tiles: [[17, 46], [17, 47]] },
       { tiles: [[44, 16], [45, 16]] },
-      { tiles: [[19, 9], [20, 9]], secret: 1, look: 'V' },
+      { tiles: [[43, 24], [44, 24]], secret: 1, look: 'V' },
       { tiles: [[33, 46], [34, 46]], secret: 2, look: 'V' },
     ],
     // Wall switches: x, y, which secret door they open (each sits right next to its door).
-    switches: [[21, 9, 1], [35, 46, 2]],
+    switches: [[45, 24, 1], [35, 46, 2]],
     // Electric floor traps: the fuse box to shoot, and the floor area it electrifies.
     traps: [
       { fuse: [38, 26], zone: [27, 23, 7, 7] },
@@ -128,7 +128,7 @@ const LEVELS = {
     pickupSpots: [
       [13, 10, 'ammo'], [52, 15, 'health'], [23, 19, 'ammo'], [52, 40, 'health'],
       [13, 34, 'ammo'], [5, 49, 'health'], [28, 51, 'ammo'], [37, 33, 'health'], [45, 22, 'ammo'],
-      [18, 13, 'health', 'once'], [21, 13, 'ammo', 'once'], [18, 16, 'ammo', 'once'], [21, 16, 'health', 'once'],
+      [42, 29, 'health', 'once'], [45, 29, 'ammo', 'once'], [42, 32, 'ammo', 'once'], [45, 32, 'health', 'once'],
       [32, 44, 'health', 'once'], [35, 44, 'ammo', 'once'],
     ],
   },
@@ -238,7 +238,7 @@ const LEVELS = {
       { x: 27, y: 36, w: 2, h: 4, wall: 'K' },   // slag pit -> south tunnel
       { x: 42, y: 36, w: 2, h: 4, wall: 'P' },   // control -> south tunnel
       { x: 9, y: 28, w: 2, h: 12, wall: 'R' },   // forge -> south tunnel
-      { x: 8, y: 34, w: 1, h: 2, wall: 'R' },    // hidden doorway to the secret room
+      { x: 38, y: 43, w: 2, h: 1, wall: 'R' },   // hidden doorway to the secret room (far from the start)
     ],
     rooms: [
       { name: 'LOADING DOCK', x: 3, y: 3, w: 10, h: 8, wall: '#', floor: 'floor' },
@@ -248,7 +248,7 @@ const LEVELS = {
       { name: 'SLAG PIT', x: 18, y: 24, w: 20, h: 12, wall: 'K', floor: 'floor' },
       { name: 'CONTROL', x: 40, y: 26, w: 6, h: 10, wall: 'P', floor: 'tile' },
       { name: 'SOUTH TUNNEL', x: 6, y: 40, w: 38, h: 3, wall: 'R', floor: 'grate' },
-      { name: 'SECRET STASH', x: 3, y: 33, w: 5, h: 4, wall: 'R', floor: 'tile' },
+      { name: 'SECRET STASH', x: 36, y: 44, w: 5, h: 3, wall: 'R', floor: 'tile' },
     ],
     // lava pools: glowing floor nobody can walk on (x, y, w, h)
     lava: [[20, 10, 7, 2], [29, 10, 7, 2], [6, 20, 3, 3], [20, 28, 4, 4], [32, 28, 4, 4]],
@@ -266,14 +266,14 @@ const LEVELS = {
       ['L', 2, 6], ['L', 8, 2], ['L', 24, 2], ['L', 31, 2], ['L', 17, 12], ['L', 2, 20],
       ['L', 21, 36], ['L', 33, 36], ['L', 46, 27], ['L', 15, 43], ['L', 30, 43], ['L', 46, 10],
       ['C', 41, 25], ['C', 44, 25],
-      ['S', 8, 33], ['F', 38, 14], ['F', 24, 36],
+      ['S', 40, 43], ['F', 38, 14], ['F', 24, 36],
     ],
     lamps: [
       [7, 6, 'warm', 6, 0.9], [22, 5, 'orange', 6, 0.8], [33, 5, 'orange', 6, 0.8],
       [22, 16, 'warm', 6, 0.8], [33, 16, 'warm', 6, 0.8], [5, 18, 'orange', 6, 0.8], [10, 25, 'warm', 6, 0.8],
       [42, 6, 'cool', 5, 0.8], [42, 16, 'cool', 5, 0.8], [19, 25, 'warm', 5, 0.7], [36, 34, 'warm', 5, 0.7],
       [27, 33, 'red', 5, 0.7], [42, 30, 'cyan', 6, 0.9], [12, 41, 'warm', 5, 0.6], [25, 41, 'warm', 5, 0.6],
-      [38, 41, 'warm', 5, 0.6], [5, 34, 'green', 4, 0.8],
+      [38, 41, 'warm', 5, 0.6], [38, 45, 'green', 4, 0.8],
       [27, 7, 'orange', 6, 0.8], [27, 16, 'warm', 6, 0.8], [27, 27, 'warm', 6, 0.8], [8, 25, 'warm', 5, 0.6],
     ],
     lights: [],
@@ -288,9 +288,9 @@ const LEVELS = {
       { tiles: [[6, 15], [7, 15]] },
       { tiles: [[42, 21], [43, 21]] },
       { tiles: [[27, 23], [28, 23]] },
-      { tiles: [[8, 34], [8, 35]], secret: 1, look: 'R' },
+      { tiles: [[38, 43], [39, 43]], secret: 1, look: 'R' },
     ],
-    switches: [[8, 33, 1]],
+    switches: [[40, 43, 1]],
     traps: [
       { fuse: [38, 14], zone: [20, 13, 16, 5] },
       { fuse: [24, 36], zone: [24, 25, 8, 4] },
@@ -305,7 +305,7 @@ const LEVELS = {
     pickupSpots: [
       [11, 4, 'ammo'], [4, 17, 'health'], [25, 4, 'ammo'], [30, 17, 'health'], [44, 12, 'ammo'],
       [30, 34, 'health'], [41, 27, 'ammo'], [45, 35, 'health'], [24, 41, 'ammo'],
-      [4, 33, 'health', 'once'], [7, 36, 'ammo', 'once'], [3, 36, 'health', 'once'],
+      [37, 44, 'health', 'once'], [40, 46, 'ammo', 'once'], [36, 46, 'health', 'once'],
     ],
   },
 };
