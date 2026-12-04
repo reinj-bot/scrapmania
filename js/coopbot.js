@@ -4,6 +4,8 @@
 // follows you around, comes to bring you back when you go down, and you can bring him back too.
 // He uses what he learned about you in your 1v1s (js/duelbot.js, BotBrain): he plays as well as you do,
 // and keeps the distance you're weakest at, so he covers it for you.
+// He also hacks turrets, heals at health stations and blows up barrels and electric floors full of
+// robots (js/glitchtricks.js).
 
 const ALLY_LINES = {
   start: ['TEAM GLITCH, ONLINE.', 'I\'LL COVER YOU. TRY TO KEEP UP.', 'FINALLY, SOMETHING WORTH SHOOTING.'],
@@ -71,9 +73,15 @@ class AllyBot extends Mate {
     if (this.thinkT <= 0) { this.thinkT = 0.3; this.target = this.pickTarget(game); }
     const t = this.target && this.target.alive && this.target.targetable ? this.target : null;
 
+    const trick = !goal && p.alive ? GlitchTricks.allyGoal(this, game, t) : null;
+    if (trick) GlitchTricks.arrive(this, trick, game, false);
+    GlitchTricks.allyTick(this, game, dt);
+
     let mx = 0, my = 0;
     if (goal) {
       [mx, my] = this.toward(goal.x, goal.y, game);
+    } else if (trick) {
+      if (Math.hypot(trick.x - this.x, trick.y - this.y) > 0.6) [mx, my] = this.toward(trick.x, trick.y, game); // (he keeps shooting on the way)
     } else if (t && p.alive) {
       // keep the distance you're weakest at (he covers it), side-stepping
       const dx = t.x - this.x, dy = t.y - this.y, d = Math.hypot(dx, dy) || 0.01;

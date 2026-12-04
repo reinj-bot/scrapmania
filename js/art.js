@@ -1209,7 +1209,7 @@ const Art = {
     });
 
     // ---- gadgets (used with E) ----
-    S.turret = [['#ff3020', '#6a2a24'], ['#40e0ff', '#1a5a70'], ['#4a4f58', '#2a2e34']].map(([eye, stripe]) => this.makeSprite(16, 18, (ctx, r) => {
+    S.turret = [['#ff3020', '#6a2a24'], ['#40e0ff', '#1a5a70'], ['#4a4f58', '#2a2e34'], ['#ff3cc8', '#70185a']].map(([eye, stripe]) => this.makeSprite(16, 18, (ctx, r) => {
       r(5, 10, 6, 8, '#3a3f48'); r(3, 16, 10, 2, '#2a2e34'); r(5, 10, 6, 1, '#6a727c');   // stand
       r(2, 3, 12, 7, '#5a616c'); r(2, 3, 12, 1, '#8a929c'); r(2, 9, 12, 1, '#2a2e34');    // head
       r(0, 5, 3, 2, '#2a2e34'); r(13, 5, 3, 2, '#2a2e34');                                // twin barrels

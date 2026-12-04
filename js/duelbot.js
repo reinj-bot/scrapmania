@@ -489,6 +489,7 @@ class DuelBot extends Rival {
     this.readStyle(game, p, sees, dist, dt);
     this.dodge(game);
     this.grabPickups(game);
+    GlitchTricks.duelTick(this, game, dt); // turrets, stations, barrels and fuse boxes (js/glitchtricks.js)
 
     // ----- moving -----
     if (this.dashT > 0) {
@@ -588,9 +589,15 @@ class DuelBot extends Rival {
       if (c) { this.ambushT = 4; this.ambushSpot = c; this.say('readChase'); return c; }
     }
     if (this.hp < 30 + 25 * s) {
-      const m = near('health', 14);
+      // a medkit or a health station (js/glitchtricks.js), whichever is closer
+      const mk = near('health', 14), hs = GlitchTricks.station(this, 'health');
+      const far = q => q ? Math.hypot(q.x - this.x, q.y - this.y) : Infinity;
+      const m = far(hs) < far(mk) ? hs : mk;
       if (m) { if (this.retreatAt < 0) this.retreatAt = game.time; return m; }
     }
+    // a turret to hack or a station to use (js/glitchtricks.js)
+    const trick = GlitchTricks.duelGoal(this, game, sees, dist);
+    if (trick) return trick;
     // you're low and you always run for a medkit: it goes to the medkit nearest to you
     if (p.alive && p.hp < 40 && sure && d.medRun > 0.55) {
       let best = null, bd = 12;
@@ -812,6 +819,7 @@ class DuelBot extends Rival {
   // your shots really hurt it (half damage, like against a player)
   hurt(amount, dirX, dirY, game, explosive = false, source = null) {
     if (this.dead || Duel.result) return;
+    if (source !== 'glitch') GlitchTricks.hurt(this, game); // shooting it stops its turret hack
     if (source === 'glitch') amount *= 0.5; // its own blasts hurt it less
     const d = Math.max(1, Math.round(amount * DUEL.DAMAGE * (1 - 0.5 * this.maxPower))); // max power: tougher plating
     const soaked = Math.min(this.armor, d);

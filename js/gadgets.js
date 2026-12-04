@@ -1,6 +1,7 @@
 'use strict';
 // Things on the map you use with E:
 //  - turret: stand next to it for 3 seconds to hack it, then it shoots robots for a minute
+//    (GLITCH hacks them too, js/glitchtricks.js: in a 1v1 his turret shoots you, and you can hack it back)
 //  - health station / ammo station: a refill, then a recharge wait
 //  - alarm button: every robot on the map runs to it for 10 seconds
 //  - shield station: +50 armor (shield), then a recharge wait
@@ -53,7 +54,16 @@ const Gadgets = {
     }
     if (!near) return;
     const def = GADGETS[near.kind], key = Controls.pad.active ? 'A' : Controls.name('use');
-    if (near.state === 'hacking') { game.usePrompt = 'HACKING... ' + Math.floor(near.progress / def.hack * 100) + '% - STAY CLOSE'; return; }
+    if (near.state === 'hacking') {
+      game.usePrompt = near.hacker ? 'GLITCH IS HACKING IT: ' + Math.floor(near.progress / def.hack * 100) + '%' + (game.mode === 'duel' ? ' - SHOOT HIM!' : '')
+        : 'HACKING... ' + Math.floor(near.progress / def.hack * 100) + '% - STAY CLOSE';
+      return;
+    }
+    if (near.state === 'active' && near.owner === 'glitch' && game.mode === 'duel') {
+      game.usePrompt = 'GLITCH\'S TURRET - PRESS ' + key + ' TO HACK IT BACK';
+      if (Controls.pressed('use') || Controls.padPressed(PAD.A)) this.use(near, def, game);
+      return;
+    }
     if (near.state === 'active') { game.usePrompt = 'TURRET ONLINE: ' + Math.ceil(near.timer) + 'S'; return; }
     if (near.state === 'recharge') { game.usePrompt = 'RECHARGING: ' + Math.ceil(near.timer) + 'S'; return; }
     if (near.kind === 'health' && game.mods.includes('nomeds')) { game.usePrompt = 'OFFLINE (NO MEDKITS CHALLENGE)'; return; }
@@ -64,7 +74,8 @@ const Gadgets = {
   use(g, def, game) {
     const p = game.player;
     if (g.kind === 'turret') {
-      g.state = 'hacking'; g.progress = 0;
+      g.prev = g.state === 'active' ? { timer: g.timer, owner: g.owner } : null; // hacking GLITCH's back
+      g.state = 'hacking'; g.progress = 0; g.hacker = null;
       Sound.play('switch_on');
       game.message('HACKING THE TURRET - STAY CLOSE FOR ' + def.hack + ' SECONDS', '#40e0ff');
     } else if (g.kind === 'health') {
@@ -100,7 +111,16 @@ const Gadgets = {
     }
   },
 
-  recharge(g, def) { g.state = 'recharge'; g.timer = def.recharge; },
+  recharge(g, def) { g.state = 'recharge'; g.timer = def.recharge; g.owner = null; g.hacker = null; g.prev = null; },
+
+  // a hack that didn't finish: the turret goes back to how it was (still yours, still his, or free)
+  stopHack(g, game, msg) {
+    if (g.prev) { g.state = 'active'; g.timer = g.prev.timer; g.owner = g.prev.owner; }
+    else { g.state = 'ready'; g.owner = null; }
+    if (g.hacker) g.hacker.hackG = null;
+    g.hacker = null; g.prev = null;
+    if (msg) game.message(msg, msg.startsWith('YOU STOPPED') ? '#60ff80' : '#ff6040');
+  },
 
   // shield plates that lie on the map and come back like medkits (picked away from the stations)
   addShieldSpots() {
@@ -111,22 +131,28 @@ const Gadgets = {
   updateTurret(g, def, dt, game) {
     const p = game.player;
     if (g.state === 'hacking') {
-      if (Math.hypot(g.x - p.x, g.y - p.y) > 2.2) {
-        g.state = 'ready';
-        game.message('HACK CANCELLED - YOU MOVED AWAY', '#ff6040');
+      const who = g.hacker || p; // you, or GLITCH (js/glitchtricks.js)
+      if (who.dead || who.downed) { this.stopHack(g, game, null); return; }
+      if (Math.hypot(g.x - who.x, g.y - who.y) > 2.2) {
+        this.stopHack(g, game, who === p ? 'HACK CANCELLED - YOU MOVED AWAY' : null);
         return;
       }
       g.progress += dt;
       if (g.progress >= def.hack) {
-        g.state = 'active'; g.timer = def.active;
-        Sound.play('achievement', 0.6);
-        game.message('TURRET HACKED - IT FIGHTS FOR YOU NOW', '#40e0ff');
+        g.state = 'active'; g.timer = def.active; g.owner = who === p ? 'player' : 'glitch';
+        g.hacker = null; g.prev = null; who.hackG = null;
+        if (who === p) {
+          Sound.play('achievement', 0.6);
+          game.message('TURRET HACKED - IT FIGHTS FOR YOU NOW', '#40e0ff');
+        } else GlitchTricks.hacked(g, game);
       }
       return;
     }
     if (g.state !== 'active') return;
     g.timer -= dt;
-    if (g.timer <= 0) { this.recharge(g, def); game.message('TURRET OFFLINE - RECHARGING', '#a0a8b0'); return; }
+    const hostile = g.owner === 'glitch' && game.mode === 'duel'; // GLITCH's turret in a 1v1 shoots you
+    if (g.timer <= 0) { this.recharge(g, def); game.message(hostile ? 'GLITCH\'S TURRET SHUT DOWN' : 'TURRET OFFLINE - RECHARGING', '#a0a8b0'); return; }
+    if (hostile) { GlitchTricks.turretShoot(g, dt, game); return; }
     g.fireTimer -= dt;
     if (g.fireTimer > 0) return;
     // nearest robot it can see
@@ -155,7 +181,7 @@ const Gadgets = {
   addSprites(list, time) {
     for (const g of this.list) {
       let sprite;
-      if (g.kind === 'turret') sprite = Art.sprites.turret[g.state === 'active' ? 1 : g.state === 'hacking' ? (((time * 6) | 0) & 1) : g.state === 'recharge' ? 2 : 0];
+      if (g.kind === 'turret') sprite = Art.sprites.turret[g.state === 'active' ? (g.owner === 'glitch' ? 3 : 1) : g.state === 'hacking' ? (((time * 6) | 0) & 1 ? (g.hacker ? 3 : 1) : 0) : g.state === 'recharge' ? 2 : 0];
       else sprite = Art.sprites[g.kind + 'Station'][g.state === 'recharge' ? 1 : 0];
       list.push({ x: g.x, y: g.y, z: 0, h: g.kind === 'turret' ? 0.75 : 0.85, sprite, bright: g.state !== 'recharge' });
     }
